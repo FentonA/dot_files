@@ -3,9 +3,13 @@
 # Applied by `ctx use careerplug`, through sway-layout. Same format as every
 # other layout file: <workspace number> <command>. Slots that already hold a
 # window are skipped, so switching to this context only opens what is missing.
+#
+# Each line names its app with @<app_id or X11 class>, so sway-layout places
+# that app's window here by id, even if it opens late or somewhere else. See
+# the top of scripts/sway-layout.
 
-11  ghostty
-12  zen-space CareerPlug
+11  @com.mitchellh.ghostty  ghostty
+12  @zen  zen-space CareerPlug
 
 # The flatpak, not the snap: the snap never maps a window on this machine.
-13  flatpak run com.slack.Slack
+13  @com.slack.Slack  flatpak run com.slack.Slack

@@ -28,7 +28,7 @@ see BrowserContentHandler.sys.mjs). With Zen running, `--space` switches the
 most recently focused Zen window to that Space. So the order is:
 
     zen                 # remote call: the running Zen opens a new window
-    wait until sway shows a new Zen window, focused
+    wait until sway shows the new Zen window, then focus it
     zen --space <name>  # remote call: switches that (topmost) window
 
 `zen --new-window <url> --space <name>` in one call looks simpler but is not:
@@ -37,6 +37,20 @@ no longer sees it and switches whichever window was on top, which may be an
 old one. Two calls with a wait in between do not depend on that ordering.
 
 Extra args are passed to the first launch in both cases.
+
+Restored windows. On a cold start Zen reopens EVERY window from the last
+session, not just one, and each lands on whatever sway workspace has focus at
+that moment. With one Zen window per context that snowballs: three windows
+saved, three restored plus three new ones, six saved next time, and so on. So
+a cold start keeps the first Zen window to appear and closes any others that
+appear in the next few seconds. That loses nothing: Zen shows the same tabs in
+every window (checked in the session file: all windows held identical tabs).
+The kept window is then switched to the Space with `zen --space`, because a
+restored window opens on the Space it was saved with and ignores the pref.
+
+While that runs, a marker file in $XDG_RUNTIME_DIR tells other zen-space
+calls to wait, so the window one of them opens is not mistaken for a restored
+one and closed.
 """
 
 import configparser
@@ -194,6 +208,9 @@ def zen_running():
 
 
 WINDOW_TIMEOUT = 15  # seconds to wait for the new Zen window to appear
+RESTORE_TIMEOUT = 30  # cold start: give up on Zen showing any window after this
+RESTORE_QUIET = 4     # cold start: done once no new window has appeared for this long
+MARKER = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "zen-space.restoring")
 
 
 def zen_windows():
@@ -217,29 +234,98 @@ def zen_windows():
     return ids, focused
 
 
+def swaymsg(*args):
+    subprocess.run(["swaymsg"] + list(args), stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def wait_for_cold_start():
+    """Wait while another zen-space is cleaning up after a cold start. A
+    marker older than the longest that can take is stale (a crash), ignored."""
+    limit = RESTORE_TIMEOUT + RESTORE_QUIET + 10
+    while os.path.exists(MARKER):
+        try:
+            if time.time() - os.path.getmtime(MARKER) > limit:
+                return
+        except OSError:
+            return
+        time.sleep(0.25)
+
+
+def cold_start(name, rest):
+    """Start Zen, keep its first window, close the restored extras, then put
+    the kept window on the Space."""
+    with open(MARKER, "w"):
+        pass
+    try:
+        before, _ = zen_windows()
+        subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        keep, seen = None, set(before)
+        start = last_new = time.monotonic()
+        while True:
+            now = time.monotonic()
+            if keep is None and now - start > RESTORE_TIMEOUT:
+                print("zen-space: no Zen window within %ss" % RESTORE_TIMEOUT,
+                      file=sys.stderr)
+                return
+            if keep is not None and now - last_new > RESTORE_QUIET:
+                break
+            ids, _ = zen_windows()
+            # Oldest first, so this keeps the same window sway-layout took.
+            for wid in sorted(ids - seen):
+                seen.add(wid)
+                last_new = now
+                if keep is None:
+                    keep = wid
+                else:
+                    swaymsg("[con_id=%d]" % wid, "kill")
+                    print("zen-space: closed restored Zen window %d" % wid)
+            time.sleep(0.25)
+    finally:
+        try:
+            os.remove(MARKER)
+        except OSError:
+            pass
+
+    switch_space(keep, name)
+    print("zen-space: kept Zen window %d, on Space %r" % (keep, name))
+
+
 def open_window_in_space(name, rest):
+    wait_for_cold_start()
     before, _ = zen_windows()
     subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Wait for the NEW window to be focused, not just to exist: --space acts on
-    # the topmost window as Zen sees it, and that is the one that last had
-    # focus. A short pause after lets Zen register the activation.
+    # Wait for the new window to EXIST, then focus it ourselves. This used to
+    # wait for sway to show it focused, but sway-layout moves on to the next
+    # workspace the moment the window appears, so it lost focus within a
+    # fraction of a second, the wait usually missed it, and --space was never
+    # sent: every context's window stayed on the Space Zen happened to pick.
     deadline = time.monotonic() + WINDOW_TIMEOUT
     while time.monotonic() < deadline:
-        ids, focused = zen_windows()
-        if focused is not None and focused not in before:
-            time.sleep(0.5)
-            break
+        ids, _ = zen_windows()
+        new = sorted(ids - before)
+        if new:
+            switch_space(new[0], name)
+            print("zen-space: new window %d, on Space %r" % (new[0], name))
+            return
         time.sleep(0.25)
-    else:
-        print("zen-space: no new focused Zen window within %ss, "
-              "not switching Space" % WINDOW_TIMEOUT, file=sys.stderr)
-        return
+    print("zen-space: no new Zen window within %ss, not switching Space"
+          % WINDOW_TIMEOUT, file=sys.stderr)
 
+
+def switch_space(wid, name):
+    """Put Zen window `wid` on Space `name`. --space switches the Zen window
+    that was focused most recently, so focus this one first and give Zen a
+    moment to register the activation. Focus stays here; the caller (ctx, via
+    sway-layout) lands on the right screen at the end anyway."""
+    swaymsg("[con_id=%d]" % wid, "focus")
+    time.sleep(0.5)
     subprocess.run(["zen", "--space", name], stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("zen-space: new window, switched to Space %r" % name)
 
 
 def main():
@@ -261,7 +347,10 @@ def main():
     # If the Space can't be resolved, fall through and start Zen normally
     # rather than leaving the screen empty.
 
-    os.execvp("zen", ["zen"] + rest)
+    # Outside sway there are no windows to tidy: just run Zen, as before.
+    if not os.environ.get("SWAYSOCK"):
+        os.execvp("zen", ["zen"] + rest)
+    cold_start(name, rest)
 
 
 if __name__ == "__main__":

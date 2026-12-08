@@ -24,6 +24,22 @@
 #
 # The cost is that startup is serial — roughly the sum of the apps' start times,
 # not the slowest one. At login that is the right trade: correct beats quick.
+#
+# Matching by app (the @ form). "A new window showed up on this workspace"
+# stops being true once several apps start at once: at Sway(fonn) login, Zen
+# restores old windows, Spotify maps seconds late, and Discord shows a splash
+# window that closes again. Each of those landed on whatever workspace had
+# focus and was counted as some other app. So a layout line may name its app:
+#
+#   33  @ticktick  ticktick
+#
+# @<name> is compared, ignoring case, with the window's app_id (Wayland) or
+# its X11 class (XWayland), exactly, not as a substring. For such a line this
+# waits for a NEW window matching that name, wherever it appears, and moves it
+# here by its sway id, so focus does not matter. If it is late (past the
+# timeout) or the first match goes away again (a splash), a background watcher
+# keeps going for SWAY_LAYOUT_LATE seconds and puts the next one here, but only
+# while this workspace has no matching window. Lines without @ behave as before.
 
 set -uo pipefail
 
@@ -40,6 +56,11 @@ export PATH
 
 LAYOUT_DIR="${SWAY_LAYOUT_DIR:-$HOME/.config/sway-layouts}"
 TIMEOUT="${SWAY_LAYOUT_TIMEOUT:-30}"     # per app, seconds
+LATE="${SWAY_LAYOUT_LATE:-120}"          # @ lines: keep watching this long after launch
+# Window ids already placed by some run, so two runs (or a run and a watcher)
+# never take the same window. Cleared at logout with the rest of the runtime dir.
+CLAIMS="${XDG_RUNTIME_DIR:-/tmp}/sway-layout.claims"
+mkdir -p "$CLAIMS"
 LOG="${XDG_RUNTIME_DIR:-/tmp}/sway-layout.log"
 
 # Log to a file as well as stderr. At login there is no terminal attached, and
@@ -60,6 +81,53 @@ ws_count() {
       | recurse(.nodes[]?, .floating_nodes[]?)
       | select(.pid != null) ] | length' 2>/dev/null || echo 0
 }
+
+# Ids of windows matching $1 (app_id or class, case-insensitive, exact),
+# optionally only those on workspace $2. Numeric order, i.e. oldest first.
+match_ids() {
+  swaymsg -t get_tree | jq -r --arg m "$1" --arg ws "${2:-}" '
+    def views: recurse(.nodes[]?, .floating_nodes[]?) | select(.pid != null);
+    def hit: ((.app_id // "") | ascii_downcase) == ($m | ascii_downcase)
+          or ((.window_properties.class // "") | ascii_downcase) == ($m | ascii_downcase);
+    [ if $ws == "" then views | select(hit) | .id
+      else recurse(.nodes[]?, .floating_nodes[]?)
+           | select(.type == "workspace" and .name == $ws) | views | select(hit) | .id
+      end ] | sort | .[]' 2>/dev/null
+}
+
+# The oldest window matching $1 that is not in the snapshot $2 (newline list)
+# and that nobody has claimed yet. Claims it and prints its id.
+claim_new() {
+  local id
+  while read -r id; do
+    [ -n "$id" ] || continue
+    grep -qxF "$id" <<<"$2" && continue
+    mkdir "$CLAIMS/$id" 2>/dev/null || continue
+    echo "$id"; return 0
+  done < <(match_ids "$1")
+  return 1
+}
+
+place() {  # place <id> <ws>
+  swaymsg "[con_id=$1] move container to workspace number $2" >/dev/null 2>&1
+}
+
+# Background half of an @ line. Runs until $4 (epoch seconds). Whenever
+# workspace $2 has no window matching $1, the next new unclaimed match goes
+# there. Covers an app that missed the timeout and one whose first window
+# was a splash that closed.
+late_watch() {
+  local match="$1" ws="$2" snap="$3" until="$4" id
+  while [ "$(date +%s)" -lt "$until" ]; do
+    if [ -z "$(match_ids "$match" "$ws")" ] && id=$(claim_new "$match" "$snap"); then
+      place "$id" "$ws"
+      log "workspace $ws: late $match window $id, moved here"
+    fi
+    sleep 1
+  done
+}
+export -f match_ids claim_new place late_watch log
+export LOG CLAIMS
 
 NAME="${1:-}"; [ -n "$NAME" ] || die "usage: sway-layout <name | path/to/file.layout> [--dry-run]"
 DRY=0; [ "${2:-}" = "--dry-run" ] && DRY=1
@@ -92,6 +160,9 @@ for line in "${LINES[@]}"; do
   [[ $ws =~ ^[0-9]+$ ]] && planned[$ws]=$(( ${planned[$ws]:-0} + 1 ))
 done
 
+# For @ lines: how many lines so far asked for this app on this workspace.
+declare -A mplaced=()
+
 first_ws=""
 declare -A placed=()
 deferred=()
@@ -113,11 +184,62 @@ for line in "${LINES[@]}"; do
     log "skip: '$line' does not start with a workspace number or -"
     continue
   fi
+  # Optional @app between the workspace and the command.
+  match=""
+  if [[ $cmd == @* ]]; then
+    match="${cmd%%[[:space:]]*}"; match="${match#@}"
+    cmd="${cmd#"@$match"}"; cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+  fi
+
   [ -n "$cmd" ] || { log "skip: workspace $ws has no command"; continue; }
   [ -z "$first_ws" ] && first_ws=$ws
 
   if ((DRY)); then
-    log "would open on workspace $ws: $cmd"
+    log "would open on workspace $ws: $cmd${match:+  (as @$match)}"
+    continue
+  fi
+
+  if [ -n "$match" ]; then
+    slot=${placed[$ws]:-0}
+    key="$ws/$match"; mslot=${mplaced[$key]:-0}
+    placed[$ws]=$((slot + 1)); mplaced[$key]=$((mslot + 1))
+
+    exe="${cmd%%[[:space:]]*}"
+    if ! command -v "$exe" >/dev/null 2>&1; then
+      log "workspace $ws: '$exe' not found on PATH, skipping (PATH=$PATH)"
+      continue
+    fi
+
+    have=$(match_ids "$match" "$ws" | grep -c .)
+    if [ "$have" -gt "$mslot" ]; then
+      log "workspace $ws already has $have $match window(s), leaving it alone"
+      continue
+    fi
+
+    log "workspace $ws: $cmd  (as @$match)"
+    snap=$(match_ids "$match")
+    swaymsg workspace number "$ws" >/dev/null
+    if [ "$slot" -eq 0 ] && [ "${planned[$ws]:-1}" -gt 1 ]; then
+      swaymsg splith >/dev/null
+    fi
+    setsid sh -c "$cmd" >/dev/null 2>&1 &
+    launched=$(date +%s)
+
+    got=""
+    deadline=$((SECONDS + TIMEOUT))
+    while ((SECONDS < deadline)); do
+      got=$(claim_new "$match" "$snap") && break
+      sleep 0.25
+    done
+
+    if [ -n "$got" ]; then
+      place "$got" "$ws"
+      log "workspace $ws: $match window $got up"
+    else
+      log "workspace $ws: no $match window within ${TIMEOUT}s, watching for it in the background"
+    fi
+    # Detached, like the apps, so it outlives this script.
+    setsid bash -c 'late_watch "$@"' _ "$match" "$ws" "$snap" $((launched + LATE)) >/dev/null 2>&1 &
     continue
   fi
 

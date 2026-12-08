@@ -187,6 +187,15 @@ stacked — sway's `default_orientation auto` would otherwise decide that from t
 monitor's aspect ratio. Re-running mid-session is still safe: the Nth app on a
 screen is skipped once that screen holds N windows.
 
+A line may also name its app, `33  @ticktick  ticktick`, matched against the
+window's app_id or X11 class. Those lines wait for a *new* window of that app
+wherever it opens and move it to their workspace by id, and a background
+watcher catches it for up to two minutes if it is late, or if its first window
+was a splash that closed (Discord). The context layouts use this throughout.
+Without it, the Sway(fonn) login went wrong: windows that opened late, or that
+Zen restored, landed on whatever workspace had focus and were counted as other
+apps (TickTick's slot taken by a Zen window, Obsidian never launched).
+
 `scripts/sway-layout` switches to the workspace *before* launching each app and
 waits for its window, rather than launching everything and matching windows
 afterwards. Matching is unreliable here: Slack and Obsidian are XWayland (class,
@@ -230,9 +239,17 @@ file on exit and would discard the change.
 With Zen already running (every context after the first), it uses Zen's own
 `--space <name>` flag instead (Zen 1.24+). With Zen running, that flag switches
 the most recently focused Zen window, so `zen-space` opens a new window, waits
-for sway to show it focused, then runs `zen --space <name>`. A single
+for it to appear, focuses it, then runs `zen --space <name>`. (Waiting for sway
+to show it focused did not work: `sway-layout` moves focus on as soon as the
+window appears, so the Space was never switched.) A single
 `zen --new-window <url> --space <name>` is not equivalent: Zen consumes
 `--new-window` first and `--space` then switches whichever window was on top.
+
+On a cold start Zen restores *every* window of the last session, which with
+one window per context grows each login. `zen-space` keeps the first window,
+closes the others that appear within a few seconds (they hold the same tabs),
+and switches the kept one to the Space. Other `zen-space` calls wait for that
+to finish, so their new windows are never mistaken for restored ones.
 
 **VPN.** Both sessions bring up NordVPN in Seattle, from `config` and
 `fonn.config` respectively:
