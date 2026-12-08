@@ -245,11 +245,13 @@ window appears, so the Space was never switched.) A single
 `zen --new-window <url> --space <name>` is not equivalent: Zen consumes
 `--new-window` first and `--space` then switches whichever window was on top.
 
-On a cold start Zen restores *every* window of the last session, which with
-one window per context grows each login. `zen-space` keeps the first window,
-closes the others that appear within a few seconds (they hold the same tabs),
-and switches the kept one to the Space. Other `zen-space` calls wait for that
-to finish, so their new windows are never mistaken for restored ones.
+On a cold start Zen restores *every* window of the last session. `zen-space`
+leaves them alone: it waits until Zen stops opening windows, then switches the
+first one to the Space. Other `zen-space` calls wait for that, so a restored
+window is never mistaken for the new one they opened. It once closed the
+extra restored windows instead, and doing that while Zen was still restoring
+wiped Zen's Spaces (they came back from `zen-sessions-backup/`). Never close
+Zen windows from a script during startup.
 
 **VPN.** Both sessions bring up NordVPN in Seattle, from `config` and
 `fonn.config` respectively:
