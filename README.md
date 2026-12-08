@@ -149,7 +149,7 @@ nothing else to touch.
 ```
 layouts/default.layout     1 ghostty · 2 zen · 3 discord+slack · 4 ticktick+spotify · 5 obsidian
 layouts/careerplug.layout  11 ghostty · 12 zen(CareerPlug) · 13 slack
-layouts/clickk.layout      21 ghostty · 22 zen(Cilickk) · 23 discord
+layouts/clickk.layout      21 ghostty · 22 zen(Clickk) · 23 discord
 layouts/alf.layout         31 ghostty · 32 zen(Me) · 33 ticktick+obsidian · 34 spotify
 ```
 
