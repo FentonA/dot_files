@@ -9,8 +9,8 @@
 
 21  @com.mitchellh.ghostty  ghostty
 
-# The Zen Space is really spelled "Cilickk". zen-space matches names exactly
-# (ignoring case), so if you rename the Space in Zen, change this line too.
-22  @zen  zen-space Cilickk
+# zen-space matches the Space name exactly (ignoring case), so if you rename
+# the Space in Zen, change this line too.
+22  @zen  zen-space Clickk
 
 23  @discord  flatpak run com.discordapp.Discord
