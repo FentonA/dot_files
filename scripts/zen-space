@@ -28,7 +28,7 @@ see BrowserContentHandler.sys.mjs). With Zen running, `--space` switches the
 most recently focused Zen window to that Space. So the order is:
 
     zen                 # remote call: the running Zen opens a new window
-    wait until sway shows a new Zen window, focused
+    wait until sway shows the new Zen window, then focus it
     zen --space <name>  # remote call: switches that (topmost) window
 
 `zen --new-window <url> --space <name>` in one call looks simpler but is not:
@@ -289,11 +289,7 @@ def cold_start(name, rest):
         except OSError:
             pass
 
-    # --space acts on the most recently focused Zen window, so focus ours.
-    swaymsg("[con_id=%d]" % keep, "focus")
-    time.sleep(0.5)
-    subprocess.run(["zen", "--space", name], stdin=subprocess.DEVNULL,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    switch_space(keep, name)
     print("zen-space: kept Zen window %d, on Space %r" % (keep, name))
 
 
@@ -303,24 +299,33 @@ def open_window_in_space(name, rest):
     subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Wait for the NEW window to be focused, not just to exist: --space acts on
-    # the topmost window as Zen sees it, and that is the one that last had
-    # focus. A short pause after lets Zen register the activation.
+    # Wait for the new window to EXIST, then focus it ourselves. This used to
+    # wait for sway to show it focused, but sway-layout moves on to the next
+    # workspace the moment the window appears, so it lost focus within a
+    # fraction of a second, the wait usually missed it, and --space was never
+    # sent: every context's window stayed on the Space Zen happened to pick.
     deadline = time.monotonic() + WINDOW_TIMEOUT
     while time.monotonic() < deadline:
-        ids, focused = zen_windows()
-        if focused is not None and focused not in before:
-            time.sleep(0.5)
-            break
+        ids, _ = zen_windows()
+        new = sorted(ids - before)
+        if new:
+            switch_space(new[0], name)
+            print("zen-space: new window %d, on Space %r" % (new[0], name))
+            return
         time.sleep(0.25)
-    else:
-        print("zen-space: no new focused Zen window within %ss, "
-              "not switching Space" % WINDOW_TIMEOUT, file=sys.stderr)
-        return
+    print("zen-space: no new Zen window within %ss, not switching Space"
+          % WINDOW_TIMEOUT, file=sys.stderr)
 
+
+def switch_space(wid, name):
+    """Put Zen window `wid` on Space `name`. --space switches the Zen window
+    that was focused most recently, so focus this one first and give Zen a
+    moment to register the activation. Focus stays here; the caller (ctx, via
+    sway-layout) lands on the right screen at the end anyway."""
+    swaymsg("[con_id=%d]" % wid, "focus")
+    time.sleep(0.5)
     subprocess.run(["zen", "--space", name], stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("zen-space: new window, switched to Space %r" % name)
 
 
 def main():

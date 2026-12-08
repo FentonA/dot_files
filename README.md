@@ -239,7 +239,9 @@ file on exit and would discard the change.
 With Zen already running (every context after the first), it uses Zen's own
 `--space <name>` flag instead (Zen 1.24+). With Zen running, that flag switches
 the most recently focused Zen window, so `zen-space` opens a new window, waits
-for sway to show it focused, then runs `zen --space <name>`. A single
+for it to appear, focuses it, then runs `zen --space <name>`. (Waiting for sway
+to show it focused did not work: `sway-layout` moves focus on as soon as the
+window appears, so the Space was never switched.) A single
 `zen --new-window <url> --space <name>` is not equivalent: Zen consumes
 `--new-window` first and `--space` then switches whichever window was on top.
 
