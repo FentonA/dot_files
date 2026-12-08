@@ -5,7 +5,7 @@
     // "width": 1280, // Waybar width
     "spacing": 4, // Gaps between modules (4px)
     // Choose the order of the modules
-    "modules-left": ["sway/workspaces", "sway/mode", "sway/scratchpad"],
+    "modules-left": ["custom/ctx", "sway/mode", "sway/scratchpad"],
     "modules-center": ["sway/window", "clock"],
     "modules-right": ["idle_inhibitor", "pulseaudio", "network", "cpu", "memory", "temperature", "backlight", "sway/language", "battery", "battery#bat2", "tray"],
     // Modules configuration
@@ -25,6 +25,17 @@
     //         "default": ""
     //     }
     // },
+    // Workspaces, by context. Drawn by `ctx bar` (scripts/ctx), which redraws
+    // on sway workspace events. In Sway(fonn) it shows the current context and
+    // its screens 1-5; in sessions that never run `ctx use` it lists every
+    // workspace, like sway/workspaces did. $HOME/.local/bin because Waybar's
+    // PATH does not include it.
+    "custom/ctx": {
+        "exec": "$HOME/.local/bin/ctx bar",
+        "return-type": "json",
+        "escape": false,
+        "tooltip": true
+    },
     "sway/mode": {
         "format": "<span style=\"italic\">{}</span>"
     },

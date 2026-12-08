@@ -101,6 +101,7 @@ if [ "$OS" = linux ]; then
   mkdir -p ~/.local/bin
   link "$DOTFILES_DIR/scripts/sway-layout" ~/.local/bin/sway-layout
   link "$DOTFILES_DIR/scripts/zen-space" ~/.local/bin/zen-space
+  link "$DOTFILES_DIR/scripts/ctx" ~/.local/bin/ctx
   link "$DOTFILES_DIR/scripts/vpn-connect" ~/.local/bin/vpn-connect
   link "$DOTFILES_DIR/scripts/vpn-dns-fix" ~/.local/bin/vpn-dns-fix
   link "$DOTFILES_DIR/scripts/sway-copy-selection" ~/.local/bin/sway-copy-selection

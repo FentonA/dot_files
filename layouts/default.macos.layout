@@ -23,7 +23,7 @@
 
 # The Zen cask has shipped as both "Zen Browser.app" and "Zen.app". Try the
 # current name and fall back, rather than pinning a name that has already moved
-# once. No Space is forced here the way fonn.layout forces CareerPlug.
+# once. No Space is forced here the way the sway context layouts force theirs.
 2   open -a Zen || open -a "Zen Browser"
 
 # Screen 3, split: Discord left, Slack right.

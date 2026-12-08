@@ -1,0 +1,11 @@
+# Context: careerplug (workspaces 11-19, Mod+F1)
+#
+# Applied by `ctx use careerplug`, through sway-layout. Same format as every
+# other layout file: <workspace number> <command>. Slots that already hold a
+# window are skipped, so switching to this context only opens what is missing.
+
+11  ghostty
+12  zen-space CareerPlug
+
+# The flatpak, not the snap: the snap never maps a window on this machine.
+13  flatpak run com.slack.Slack

@@ -28,8 +28,8 @@
 1   ghostty
 
 # Zen lives in ~/.local/bin, which sway's PATH at login does not have —
-# sway-layout prepends it. No Space is forced here the way fonn.layout forces
-# CareerPlug: this desk opens Zen wherever you left it.
+# sway-layout prepends it. No Space is forced here the way the
+# context layouts (careerplug, clickk, alf) force theirs: this desk opens Zen wherever you left it.
 2   zen
 
 # Screen 3, split: Discord left, Slack right.
