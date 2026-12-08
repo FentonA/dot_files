@@ -165,8 +165,9 @@ Mod+Shift+1..5       ctx move n   move the focused window there
 Each context owns a block of workspace numbers (careerplug 11-19, clickk 21-29,
 alf 31-39), so screen n is just `<base> + n`. `ctx use` saves the context in
 `$XDG_RUNTIME_DIR/sway-ctx`, runs `sway-layout` on that context's layout file
-(which opens only what is missing), then lands on its first screen. Only alf
-opens at login; the others open on their first Mod+F1 / Mod+F2. Thunderbird is
+(which opens only what is missing), then lands on its first screen. At login
+`ctx startup` opens all three in turn (careerplug, clickk, alf) and lands on
+alf. Thunderbird is
 started once at login and belongs to no context.
 
 The Mod+1..5 bindings in `fonn.config` replace the ones in `common` with
