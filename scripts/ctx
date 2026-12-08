@@ -97,14 +97,16 @@ cmd_use() {
   fi
 }
 
-# Every context, one after another, ending on alf. Run once at login so that
-# Mod+F1/F2 are instant afterwards. Sequential on purpose: three separate
+# Every context, one after another: alf first, so your own screens are ready
+# soonest, then careerplug and clickk. Run once at login so that Mod+F1/F2 are
+# instant afterwards. Ends with one more `use alf` to land back there; by then
+# every alf slot holds a window, so that pass opens nothing and only switches. Sequential on purpose: three separate
 # `exec ctx use` lines would race for the lock in no particular order, and the
 # last one to save its context (not necessarily alf) would win. Each run is in
 # a subshell because cmd_use takes the lock on fd 9 and keeps it until exit.
 cmd_startup() {
   local c
-  for c in careerplug clickk alf; do
+  for c in alf careerplug clickk alf; do
     ( cmd_use "$c" )
   done
 }
