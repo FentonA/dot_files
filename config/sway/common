@@ -5,7 +5,7 @@
 #
 # Not loaded directly by sway. It is `include`d by:
 #   config                -> "Sway", "Sway 1.11", "Sway (Nvidia)" — the 5-screen desk
-#   profiles/fonn.config  -> "Sway(fonn)" — the 4-screen work desk
+#   profiles/fonn.config  -> "Sway(fonn)", the work desk with contexts (scripts/ctx)
 #
 # Add a binding or a rule here and every profile picks it up.
 

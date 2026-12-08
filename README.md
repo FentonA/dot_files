@@ -128,7 +128,7 @@ The login screen offers more than one sway session, all sharing one `common`:
 ```
 config/sway/common                bindings, modes, colors, rules, daemons — no apps
 config/sway/config                "Sway", "Sway 1.11", "Sway (Nvidia)": five screens
-config/sway/profiles/fonn.config  "Sway(fonn)": four screens, one app each
+config/sway/profiles/fonn.config  "Sway(fonn)": three contexts (see below)
 ```
 
 Shared changes go in `common` and every session picks them up.
@@ -147,9 +147,37 @@ instead of owning a screen. Edit the file and log out; no sway reload needed,
 nothing else to touch.
 
 ```
-layouts/default.layout   1 ghostty · 2 zen · 3 discord+slack · 4 ticktick+spotify · 5 obsidian
-layouts/fonn.layout      1 ghostty · 2 zen(CareerPlug) · 3 slack · 4 ticktick+obsidian
+layouts/default.layout     1 ghostty · 2 zen · 3 discord+slack · 4 ticktick+spotify · 5 obsidian
+layouts/careerplug.layout  11 ghostty · 12 zen(CareerPlug) · 13 slack
+layouts/clickk.layout      21 ghostty · 22 zen(Cilickk) · 23 discord
+layouts/alf.layout         31 ghostty · 32 zen(Me) · 33 ticktick+obsidian · 34 spotify
 ```
+
+**Contexts (Sway(fonn) only).** One session, three separate sets of
+workspaces, driven by `scripts/ctx`:
+
+```
+Mod+F1 / F2 / F3     ctx use careerplug / clickk / alf
+Mod+1..5             ctx go n     screen n of the current context
+Mod+Shift+1..5       ctx move n   move the focused window there
+```
+
+Each context owns a block of workspace numbers (careerplug 11-19, clickk 21-29,
+alf 31-39), so screen n is just `<base> + n`. `ctx use` saves the context in
+`$XDG_RUNTIME_DIR/sway-ctx`, runs `sway-layout` on that context's layout file
+(which opens only what is missing), then lands on its first screen. Only alf
+opens at login; the others open on their first Mod+F1 / Mod+F2. Thunderbird is
+started once at login and belongs to no context.
+
+The Mod+1..5 bindings in `fonn.config` replace the ones in `common` with
+`bindsym --no-warn`. Without `--no-warn`, every reload pops a swaynag warning
+per replaced binding, and `sway -C` does not catch that.
+
+Waybar's `custom/ctx` module is `ctx bar`: the context name (CP / CK / ALF) and
+that context's screens 1-5, redrawn on sway workspace events (and on a tick
+`ctx use` sends). In a session that never ran `ctx use` it lists every
+workspace, like `sway/workspaces`, which is why the default session can share
+the same Waybar config.
 
 A workspace number may repeat, which is how screens 3 and 4 of the default desk
 come up split between two apps. They open left to right in file order, and
@@ -170,10 +198,10 @@ Two gotchas found the hard way, both already handled:
   starts a process but never maps a window. The layout uses
   `flatpak run com.slack.Slack`.
 * TickTick is XWayland, so the old `for_window [app_id="Ticktick"]` rule could
-  never match. Matching on `class` is what works. Both sessions give TickTick
-  screen 4, and each session's config also pins it there with
-  `assign [class="ticktick"]`, so it returns to screen 4 when reopened from the tray rather than landing on
-  whatever is focused. Thunderbird's scratchpad rule is declared per session,
+  never match. Matching on `class` is what works. Each session gives TickTick
+  a screen (4 in the default session, 33 in Sway(fonn)) and pins it there with
+  `assign [class="ticktick"]`, so it returns there when reopened from the tray
+  rather than landing on whatever is focused. Thunderbird's scratchpad rule is declared per session,
   not in `common`: a `move scratchpad` inherited from `common` cannot be undone
   by the session that includes it.
 * sway's PATH at login has no `~/.local/bin` — that comes from the shell
@@ -197,6 +225,13 @@ launch rather than using `user.js`, because `user.js` is reapplied on every
 launch from every session and would pin the browser to one Space permanently.
 It refuses to touch prefs while Zen is running — a live Zen rewrites the whole
 file on exit and would discard the change.
+
+With Zen already running (every context after the first), it uses Zen's own
+`--space <name>` flag instead (Zen 1.24+). With Zen running, that flag switches
+the most recently focused Zen window, so `zen-space` opens a new window, waits
+for sway to show it focused, then runs `zen --space <name>`. A single
+`zen --new-window <url> --space <name>` is not equivalent: Zen consumes
+`--new-window` first and `--space` then switches whichever window was on top.
 
 **VPN.** Both sessions bring up NordVPN in Seattle, from `config` and
 `fonn.config` respectively:

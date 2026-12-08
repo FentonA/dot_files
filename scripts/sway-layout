@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # sway-layout — open the apps a layout names, on the workspaces it names.
 #
-#   sway-layout fonn          # apply ~/.config/sway-layouts/fonn.layout
-#   sway-layout fonn --dry-run
+#   sway-layout default                 # apply ~/.config/sway-layouts/default.layout
+#   sway-layout default --dry-run
+#   sway-layout ~/.config/sway-layouts/alf.layout   # a path works too
 #
-# Run from config/sway/profiles/fonn.config as:  exec $HOME/.local/bin/sway-layout fonn
+# Run from config/sway/config as:  exec $HOME/.local/bin/sway-layout default
+# Sway(fonn) runs it through scripts/ctx, once per context.
 #
 # The whole trick is that sway opens a new window on whatever workspace is
 # focused. So rather than launching everything and then trying to work out which
@@ -59,10 +61,16 @@ ws_count() {
       | select(.pid != null) ] | length' 2>/dev/null || echo 0
 }
 
-NAME="${1:-}"; [ -n "$NAME" ] || die "usage: sway-layout <name> [--dry-run]"
+NAME="${1:-}"; [ -n "$NAME" ] || die "usage: sway-layout <name | path/to/file.layout> [--dry-run]"
 DRY=0; [ "${2:-}" = "--dry-run" ] && DRY=1
 
-FILE="$LAYOUT_DIR/$NAME.layout"
+# A bare name is looked up in $LAYOUT_DIR, as it always was. Anything that
+# looks like a path (has a slash, or ends in .layout) is used as given; that is
+# how `ctx` points this at a context's layout file.
+case "$NAME" in
+  */*|*.layout) FILE="$NAME"; NAME="$(basename "$NAME" .layout)" ;;
+  *)            FILE="$LAYOUT_DIR/$NAME.layout" ;;
+esac
 [ -r "$FILE" ] || die "no layout at $FILE"
 
 : > "$LOG"

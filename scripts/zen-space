@@ -20,12 +20,31 @@ remembers as usual, until the next time this script starts it.
 
 Looks the Space up by NAME rather than hardcoding a UUID, so deleting and
 recreating the Space in Zen doesn't silently break the layout.
+
+When Zen is ALREADY running, the pref trick cannot work: the running Zen holds
+its prefs in memory, ignores prefs.js, and rewrites it on exit. So instead this
+opens a new window and then uses Zen's own `--space <name>` flag (Zen 1.24+,
+see BrowserContentHandler.sys.mjs). With Zen running, `--space` switches the
+most recently focused Zen window to that Space. So the order is:
+
+    zen                 # remote call: the running Zen opens a new window
+    wait until sway shows a new Zen window, focused
+    zen --space <name>  # remote call: switches that (topmost) window
+
+`zen --new-window <url> --space <name>` in one call looks simpler but is not:
+Zen handles and consumes --new-window before it looks at --space, so --space
+no longer sees it and switches whichever window was on top, which may be an
+old one. Two calls with a wait in between do not depend on that ordering.
+
+Extra args are passed to the first launch in both cases.
 """
 
 import configparser
 import json
 import os
+import subprocess
 import sys
+import time
 
 ZEN_ROOT = os.path.expanduser("~/.zen")
 PREF = "zen.workspaces.active"
@@ -174,25 +193,73 @@ def zen_running():
     return False
 
 
+WINDOW_TIMEOUT = 15  # seconds to wait for the new Zen window to appear
+
+
+def zen_windows():
+    """Sway con ids of Zen windows, and the id of the focused one (or None).
+    Empty results if swaymsg is unavailable (not a sway session)."""
+    try:
+        tree = json.loads(subprocess.run(
+            ["swaymsg", "-t", "get_tree"], capture_output=True, text=True,
+            timeout=5).stdout)
+    except Exception:
+        return set(), None
+    ids, focused, stack = set(), None, [tree]
+    while stack:
+        node = stack.pop()
+        stack.extend(node.get("nodes", []))
+        stack.extend(node.get("floating_nodes", []))
+        if node.get("pid") is not None and node.get("app_id") == "zen":
+            ids.add(node["id"])
+            if node.get("focused"):
+                focused = node["id"]
+    return ids, focused
+
+
+def open_window_in_space(name, rest):
+    before, _ = zen_windows()
+    subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # Wait for the NEW window to be focused, not just to exist: --space acts on
+    # the topmost window as Zen sees it, and that is the one that last had
+    # focus. A short pause after lets Zen register the activation.
+    deadline = time.monotonic() + WINDOW_TIMEOUT
+    while time.monotonic() < deadline:
+        ids, focused = zen_windows()
+        if focused is not None and focused not in before:
+            time.sleep(0.5)
+            break
+        time.sleep(0.25)
+    else:
+        print("zen-space: no new focused Zen window within %ss, "
+              "not switching Space" % WINDOW_TIMEOUT, file=sys.stderr)
+        return
+
+    subprocess.run(["zen", "--space", name], stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("zen-space: new window, switched to Space %r" % name)
+
+
 def main():
     if len(sys.argv) < 2:
         die("usage: zen-space <space name> [zen args...]")
     name, rest = sys.argv[1], sys.argv[2:]
 
-    profile = default_profile()
-
     if zen_running():
-        # Zen is already up; the pref would be overwritten on its exit and the
-        # new invocation just hands the args to the running instance anyway.
-        print("zen-space: Zen is already running — not changing the Space",
-              file=sys.stderr)
-    else:
-        uuid, actual = find_space(profile, name)
-        if uuid:
-            set_pref(profile, uuid)
-            print("zen-space: opening on Space %r %s" % (actual, uuid))
-        # If the Space can't be resolved, fall through and start Zen normally
-        # rather than leaving the screen empty.
+        # Zen is already up, so prefs.js is out of play. Open a new window and
+        # point it at the Space with --space instead (see the docstring).
+        open_window_in_space(name, rest)
+        return
+
+    profile = default_profile()
+    uuid, actual = find_space(profile, name)
+    if uuid:
+        set_pref(profile, uuid)
+        print("zen-space: opening on Space %r %s" % (actual, uuid))
+    # If the Space can't be resolved, fall through and start Zen normally
+    # rather than leaving the screen empty.
 
     os.execvp("zen", ["zen"] + rest)
 

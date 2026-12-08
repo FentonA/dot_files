@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# ctx: separate sets of sway workspaces ("contexts") in one session.
+#
+#   ctx use <careerplug|clickk|alf>   switch context, open what is missing
+#   ctx go <n>                        focus screen n of the current context
+#   ctx move <n>                      move the focused window to screen n
+#   ctx current                       print the current context
+#   ctx bar                           Waybar module (JSON lines, event driven)
+#
+# Each context owns a block of workspace numbers: careerplug 11-19, clickk
+# 21-29, alf 31-39. Screen n of a context is workspace <base> + n. What opens
+# on each screen lives in ~/.config/sway-layouts/<context>.layout.
+#
+# The current context is kept in $XDG_RUNTIME_DIR/sway-ctx, which is cleared at
+# every logout. With nothing saved, the current context is alf.
+
+set -uo pipefail
+
+# sway and Waybar do not have ~/.local/bin on PATH (see sway-layout).
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) PATH="$HOME/.local/bin:$PATH" ;;
+esac
+export PATH
+
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+STATE="$RUN/sway-ctx"
+LOCK="$RUN/sway-ctx.lock"
+LAYOUT_DIR="${SWAY_LAYOUT_DIR:-$HOME/.config/sway-layouts}"
+DEFAULT=alf
+
+die() { printf 'ctx: %s\n' "$*" >&2; exit 1; }
+
+base_of() {
+  case "$1" in
+    careerplug) echo 10 ;;
+    clickk)     echo 20 ;;
+    alf)        echo 30 ;;
+    *) return 1 ;;
+  esac
+}
+
+label_of() {
+  case "$1" in
+    careerplug) echo CP ;;
+    clickk)     echo CK ;;
+    alf)        echo ALF ;;
+  esac
+}
+
+# The saved context, or empty if none is saved (or it is not a known one).
+saved() {
+  local c=""
+  [ -r "$STATE" ] && read -r c < "$STATE"
+  if base_of "$c" >/dev/null 2>&1; then echo "$c"; fi
+}
+
+current() {
+  local c; c=$(saved)
+  echo "${c:-$DEFAULT}"
+}
+
+screen_ws() {
+  local n="$1" base
+  [[ $n =~ ^[1-9]$ ]] || die "screen must be 1-9, got '$n'"
+  base=$(base_of "$(current)")
+  echo $((base + n))
+}
+
+cmd_use() {
+  local name="${1:-}" base
+  base=$(base_of "$name") || die "usage: ctx use <careerplug|clickk|alf>"
+
+  printf '%s\n' "$name" > "$STATE"
+  # Tell the Waybar module the context changed even if no workspace event
+  # follows (for example when every app is already open and you are already
+  # on the first screen).
+  swaymsg -t send_tick ctx >/dev/null 2>&1 || true
+
+  # One layout run at a time. sway-layout works by focusing a workspace and
+  # waiting for a window to show up there, so two runs at once would steal
+  # focus from each other and put apps on the wrong screens. A second
+  # Mod+F<n> pressed meanwhile waits here, then runs.
+  exec 9>"$LOCK"
+  flock -w 300 9 || die "another 'ctx use' has held the lock for 5 minutes"
+
+  # 9>&- so the apps sway-layout launches do not inherit the lock fd. They
+  # outlive this script, and one of them holding it would block every later
+  # 'ctx use' until that app exits.
+  sway-layout "$LAYOUT_DIR/$name.layout" 9>&-
+
+  # If another context was picked while this one was opening, leave the focus
+  # to that one instead of jumping back here.
+  if [ "$(current)" = "$name" ]; then
+    swaymsg workspace number $((base + 1)) >/dev/null
+  fi
+}
+
+cmd_go() {
+  local ws; ws=$(screen_ws "${1:-}") || exit 1
+  swaymsg workspace number "$ws" >/dev/null
+}
+
+cmd_move() {
+  local ws; ws=$(screen_ws "${1:-}") || exit 1
+  swaymsg move container to workspace number "$ws" >/dev/null
+}
+
+# One line of Waybar JSON for the current state.
+#
+# With a context saved: its label, then its screens 1-5. Focused is underlined,
+# open is normal, empty is dim, urgent is highlighted. If the focused workspace
+# is outside the context (Mod+6, say), it is shown after a dot so you can see
+# where you are.
+#
+# With no context saved: every workspace by name. That is the default session,
+# which shares this Waybar config but never runs `ctx use`.
+render() {
+  local c base label
+  c=$(saved)
+  if [ -n "$c" ]; then
+    base=$(base_of "$c"); label=$(label_of "$c")
+  else
+    base=-1; label=""
+  fi
+
+  swaymsg -t get_workspaces 2>/dev/null | jq -c \
+    --arg ctx "$c" --arg label "$label" --argjson base "$base" '
+    def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+    def item($text; $w):
+      if $w == null then "<span foreground=\"#444441\">\($text)</span>"
+      elif $w.focused then "<span foreground=\"#e5e0d8\" underline=\"single\" underline_color=\"#c45c26\"><b>\($text)</b></span>"
+      elif $w.urgent then "<span background=\"#c45c26\" foreground=\"#e5e0d8\"> \($text) </span>"
+      else "<span foreground=\"#888780\">\($text)</span>"
+      end;
+
+    . as $all
+    | (map({key: (.num | tostring), value: .}) | from_entries) as $by
+    | (map(select(.focused)) | first) as $f
+    | if $base < 0 then
+        { text: ($all | map(item(.name | esc; .)) | join("  ")),
+          tooltip: ("no context (ctx use <careerplug|clickk|alf>)" | esc),
+          class: "none" }
+      else
+        ([range(1; 6) | item(tostring; $by[(($base + .) | tostring)])] | join("  ")) as $slots
+        | (if $f != null and ($f.num <= $base or $f.num > $base + 9)
+           then "  <span foreground=\"#444441\">·</span>  " + item($f.name | esc; $f)
+           else "" end) as $outside
+        | { text: "<span foreground=\"#c45c26\"><b>\($label)</b></span>  \($slots)\($outside)",
+            tooltip: "context: \($ctx) (workspaces \($base + 1)-\($base + 9))",
+            class: $ctx }
+      end' 2>/dev/null
+}
+
+# Waybar runs this once and reads a line per update. Redraws on sway workspace
+# events, and on the tick `ctx use` sends. Subscribing to tick also gets one
+# tick straight away, which draws the first frame. No polling: the sleep only
+# runs if swaymsg exits (sway restarting), before subscribing again.
+cmd_bar() {
+  command -v jq >/dev/null || die "jq is required"
+  while :; do
+    render
+    swaymsg -t subscribe -m '["workspace", "tick"]' 2>/dev/null \
+      | jq -c --unbuffered '.' 2>/dev/null \
+      | while read -r _; do render; done
+    sleep 2
+  done
+}
+
+case "${1:-}" in
+  use)     shift; cmd_use "$@" ;;
+  go)      shift; cmd_go "$@" ;;
+  move)    shift; cmd_move "$@" ;;
+  current) current ;;
+  bar)     cmd_bar ;;
+  *) die "usage: ctx use <careerplug|clickk|alf> | go <n> | move <n> | current | bar" ;;
+esac

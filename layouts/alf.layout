@@ -1,0 +1,17 @@
+# Context: alf (workspaces 31-39, Mod+F3). The default context at login.
+#
+# Applied by `ctx use alf`, through sway-layout. Slots that already hold a
+# window are skipped, so switching to this context only opens what is missing.
+
+31  ghostty
+
+# The personal Zen Space is called "Me".
+32  zen-space Me
+
+# Screen 3, split: TickTick left, Obsidian right. fonn.config also assigns
+# TickTick to workspace 33, so it comes back here when relaunched.
+33  ticktick
+33  flatpak run md.obsidian.Obsidian
+
+# Spotify is the snap (/snap/bin/spotify).
+34  spotify

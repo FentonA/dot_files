@@ -45,6 +45,19 @@ button:hover {
     color: #e5e0d8;
 }
 
+/* custom/ctx (scripts/ctx bar). The per-screen colors are Pango markup set by
+   the script, using the same palette as #workspaces above. */
+#custom-ctx {
+    padding: 0 8px;
+    margin: 0 4px;
+    color: #e5e0d8;
+    background-color: transparent;
+}
+
+.modules-left > widget:first-child > #custom-ctx {
+    margin-left: 0;
+}
+
 #mode {
     background-color: #c45c26;
     color: #e5e0d8;
