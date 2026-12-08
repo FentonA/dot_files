@@ -2,11 +2,15 @@
 #
 # Applied by `ctx use clickk`, through sway-layout. Slots that already hold a
 # window are skipped, so switching to this context only opens what is missing.
+#
+# Each line names its app with @<app_id or X11 class>, so sway-layout places
+# that app's window here by id, even if it opens late or somewhere else. See
+# the top of scripts/sway-layout.
 
-21  ghostty
+21  @com.mitchellh.ghostty  ghostty
 
 # The Zen Space is really spelled "Cilickk". zen-space matches names exactly
 # (ignoring case), so if you rename the Space in Zen, change this line too.
-22  zen-space Cilickk
+22  @zen  zen-space Cilickk
 
-23  flatpak run com.discordapp.Discord
+23  @discord  flatpak run com.discordapp.Discord

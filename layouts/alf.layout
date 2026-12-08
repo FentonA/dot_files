@@ -2,16 +2,20 @@
 #
 # Applied by `ctx use alf`, through sway-layout. Slots that already hold a
 # window are skipped, so switching to this context only opens what is missing.
+#
+# Each line names its app with @<app_id or X11 class>, so sway-layout places
+# that app's window here by id, even if it opens late or somewhere else. See
+# the top of scripts/sway-layout.
 
-31  ghostty
+31  @com.mitchellh.ghostty  ghostty
 
 # The personal Zen Space is called "Me".
-32  zen-space Me
+32  @zen  zen-space Me
 
 # Screen 3, split: TickTick left, Obsidian right. fonn.config also assigns
 # TickTick to workspace 33, so it comes back here when relaunched.
-33  ticktick
-33  flatpak run md.obsidian.Obsidian
+33  @ticktick  ticktick
+33  @obsidian  flatpak run md.obsidian.Obsidian
 
 # Spotify is the snap (/snap/bin/spotify).
-34  spotify
+34  @spotify  spotify
