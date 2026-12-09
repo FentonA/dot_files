@@ -1,4 +1,4 @@
-# Context: alf (workspaces 31-39, Mod+F3). The default context at login.
+# Context: alf (workspaces 11-19, Mod+F1). The default context at login.
 #
 # Applied by `ctx use alf`, through sway-layout. Slots that already hold a
 # window are skipped, so switching to this context only opens what is missing.
@@ -7,15 +7,15 @@
 # that app's window here by id, even if it opens late or somewhere else. See
 # the top of scripts/sway-layout.
 
-31  @com.mitchellh.ghostty  ghostty
+11  @com.mitchellh.ghostty  ghostty
 
 # The personal Zen Space is called "Me".
-32  @zen  zen-space Me
+12  @zen  zen-space Me
 
 # Screen 3, split: TickTick left, Obsidian right. fonn.config also assigns
-# TickTick to workspace 33, so it comes back here when relaunched.
-33  @ticktick  ticktick
-33  @obsidian  flatpak run md.obsidian.Obsidian
+# TickTick to workspace 13, so it comes back here when relaunched.
+13  @ticktick  ticktick
+13  @obsidian  flatpak run md.obsidian.Obsidian
 
 # Spotify is the snap (/snap/bin/spotify).
-34  @spotify  spotify
+14  @spotify  spotify

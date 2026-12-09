@@ -127,7 +127,7 @@ The login screen offers more than one sway session, all sharing one `common`:
 
 ```
 config/sway/common                bindings, modes, colors, rules, daemons — no apps
-config/sway/config                "Sway", "Sway 1.11", "Sway (Nvidia)": five screens
+config/sway/config                "Sway", "Sway 1.11", "Sway (Nvidia)": no startup layout
 config/sway/profiles/fonn.config  "Sway(fonn)": three contexts (see below)
 ```
 
@@ -141,32 +141,31 @@ That is the session actually in daily use, which is why the five-screen desk
 lives in `config` rather than in a profile of its own: a profile would mean a
 new `.desktop`, another root install, and a different graphics stack.
 
-**Screens.** Both sessions place apps from a layout file — `<workspace>
+**Screens.** Sway(fonn) places apps from a layout file per context — `<workspace>
 <command>`, one per line, `-` for an app that should live in the scratchpad
 instead of owning a screen. Edit the file and log out; no sway reload needed,
 nothing else to touch.
 
 ```
-layouts/default.layout     1 ghostty · 2 zen · 3 discord+slack · 4 ticktick+spotify · 5 obsidian
-layouts/careerplug.layout  11 ghostty · 12 zen(CareerPlug) · 13 slack
+layouts/alf.layout         11 ghostty · 12 zen(Me) · 13 ticktick+obsidian · 14 spotify
 layouts/clickk.layout      21 ghostty · 22 zen(Clickk) · 23 discord
-layouts/alf.layout         31 ghostty · 32 zen(Me) · 33 ticktick+obsidian · 34 spotify
+layouts/careerplug.layout  31 ghostty · 32 zen(CareerPlug) · 33 slack
 ```
 
 **Contexts (Sway(fonn) only).** One session, three separate sets of
 workspaces, driven by `scripts/ctx`:
 
 ```
-Mod+F1 / F2 / F3     ctx use careerplug / clickk / alf
+Mod+F1 / F2 / F3     ctx use alf / clickk / careerplug
 Mod+1..5             ctx go n     screen n of the current context
 Mod+Shift+1..5       ctx move n   move the focused window there
 ```
 
-Each context owns a block of workspace numbers (careerplug 11-19, clickk 21-29,
-alf 31-39), so screen n is just `<base> + n`. `ctx use` saves the context in
+Each context owns a block of workspace numbers (alf 11-19, clickk 21-29,
+careerplug 31-39), so screen n is just `<base> + n`. `ctx use` saves the context in
 `$XDG_RUNTIME_DIR/sway-ctx`, runs `sway-layout` on that context's layout file
 (which opens only what is missing), then lands on its first screen. At login
-`ctx startup` opens all three in turn (alf first, then careerplug and clickk)
+`ctx startup` opens all three in turn (alf first, then clickk and careerplug)
 and lands back on alf. Thunderbird is
 started once at login and belongs to no context.
 

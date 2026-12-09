@@ -21,21 +21,15 @@
 
 include common
 
-### Screens — 1 terminal · 2 zen · 3 discord+slack · 4 ticktick+spotify · 5 obsidian
-#
-# WHICH app goes on which screen is not written here — it lives in
-#   ~/.config/sway-layouts/default.layout   (-> dot_files/layouts/default.layout)
-# so the layout can change without touching sway config or reloading sway.
-exec $HOME/.local/bin/sway-layout default
+### Screens
+# No startup layout: this session opens no apps at login. The layouts live with
+# Sway(fonn)'s contexts (profiles/fonn.config); this session is going away.
 
 ### VPN
 # Idempotent: does nothing if the tunnel is already up in Seattle, and moves it
 # if it is up somewhere else. It waits for DNS first — sway's exec fires before
 # NetworkManager is necessarily usable, and a bare `nordvpn connect` loses that
 # race at login and fails silently, leaving you unprotected.
-#
-# Not in default.layout because that file is about which app owns which screen,
-# and this opens no window.
 exec $HOME/.local/bin/vpn-connect United_States Seattle
 
 ### Window rules
@@ -44,9 +38,7 @@ exec $HOME/.local/bin/vpn-connect United_States Seattle
 # cannot be undone by a session that wants the app on a screen.
 for_window [app_id="thunderbird"] move scratchpad
 
-# TickTick lives on screen 4. default.layout already opens it there at login;
-# the assign is what keeps that true every other time — reopened from the tray,
-# from wofi, or when it is slow enough to map after the layout has moved on.
+# TickTick lives on screen 4 whenever it is opened — from the tray or wofi.
 #
 # TickTick runs under XWayland, so it has a `class` and no `app_id` at all;
 # the app_id line is a hedge in case a future build goes native Wayland.

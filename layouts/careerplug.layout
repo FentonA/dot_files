@@ -1,4 +1,4 @@
-# Context: careerplug (workspaces 11-19, Mod+F1)
+# Context: careerplug (workspaces 31-39, Mod+F3)
 #
 # Applied by `ctx use careerplug`, through sway-layout. Same format as every
 # other layout file: <workspace number> <command>. Slots that already hold a
@@ -8,8 +8,8 @@
 # that app's window here by id, even if it opens late or somewhere else. See
 # the top of scripts/sway-layout.
 
-11  @com.mitchellh.ghostty  ghostty
-12  @zen  zen-space CareerPlug
+31  @com.mitchellh.ghostty  ghostty
+32  @zen  zen-space CareerPlug
 
 # The flatpak, not the snap: the snap never maps a window on this machine.
-13  @com.slack.Slack  flatpak run com.slack.Slack
+33  @com.slack.Slack  flatpak run com.slack.Slack

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # sway-layout — open the apps a layout names, on the workspaces it names.
 #
-#   sway-layout default                 # apply ~/.config/sway-layouts/default.layout
-#   sway-layout default --dry-run
+#   sway-layout alf                     # apply ~/.config/sway-layouts/alf.layout
+#   sway-layout alf --dry-run
 #   sway-layout ~/.config/sway-layouts/alf.layout   # a path works too
 #
-# Run from config/sway/config as:  exec $HOME/.local/bin/sway-layout default
 # Sway(fonn) runs it through scripts/ctx, once per context.
 #
 # The whole trick is that sway opens a new window on whatever workspace is

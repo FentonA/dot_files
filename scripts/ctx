@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ctx: separate sets of sway workspaces ("contexts") in one session.
 #
-#   ctx use <careerplug|clickk|alf>   switch context, open what is missing
+#   ctx use <alf|clickk|careerplug>   switch context, open what is missing
 #   ctx startup                       open all three, ending on alf (login)
 #   ctx go <n>                        focus screen n of the current context
 #   ctx move <n>                      move the focused window to screen n
 #   ctx current                       print the current context
 #   ctx bar                           Waybar module (JSON lines, event driven)
 #
-# Each context owns a block of workspace numbers: careerplug 11-19, clickk
-# 21-29, alf 31-39. Screen n of a context is workspace <base> + n. What opens
+# Each context owns a block of workspace numbers: alf 11-19, clickk 21-29,
+# careerplug 31-39. Screen n of a context is workspace <base> + n. What opens
 # on each screen lives in ~/.config/sway-layouts/<context>.layout.
 #
 # The current context is kept in $XDG_RUNTIME_DIR/sway-ctx, which is cleared at
@@ -34,9 +34,9 @@ die() { printf 'ctx: %s\n' "$*" >&2; exit 1; }
 
 base_of() {
   case "$1" in
-    careerplug) echo 10 ;;
+    alf)        echo 10 ;;
     clickk)     echo 20 ;;
-    alf)        echo 30 ;;
+    careerplug) echo 30 ;;
     *) return 1 ;;
   esac
 }
@@ -70,7 +70,7 @@ screen_ws() {
 
 cmd_use() {
   local name="${1:-}" base
-  base=$(base_of "$name") || die "usage: ctx use <careerplug|clickk|alf>"
+  base=$(base_of "$name") || die "usage: ctx use <alf|clickk|careerplug>"
 
   printf '%s\n' "$name" > "$STATE"
   # Tell the Waybar module the context changed even if no workspace event
@@ -98,7 +98,7 @@ cmd_use() {
 }
 
 # Every context, one after another: alf first, so your own screens are ready
-# soonest, then careerplug and clickk. Run once at login so that Mod+F1/F2 are
+# soonest, then clickk and careerplug. Run once at login so that Mod+F2/F3 are
 # instant afterwards. Ends with one more `use alf` to land back there; by then
 # every alf slot holds a window, so that pass opens nothing and only switches. Sequential on purpose: three separate
 # `exec ctx use` lines would race for the lock in no particular order, and the
@@ -106,7 +106,7 @@ cmd_use() {
 # a subshell because cmd_use takes the lock on fd 9 and keeps it until exit.
 cmd_startup() {
   local c
-  for c in alf careerplug clickk alf; do
+  for c in alf clickk careerplug alf; do
     ( cmd_use "$c" )
   done
 }
@@ -154,7 +154,7 @@ render() {
     | (map(select(.focused)) | first) as $f
     | if $base < 0 then
         { text: ($all | map(item(.name | esc; .)) | join("  ")),
-          tooltip: ("no context (ctx use <careerplug|clickk|alf>)" | esc),
+          tooltip: ("no context (ctx use <alf|clickk|careerplug>)" | esc),
           class: "none" }
       else
         ([range(1; 6) | item(tostring; $by[(($base + .) | tostring)])] | join("  ")) as $slots
@@ -189,5 +189,5 @@ case "${1:-}" in
   move)    shift; cmd_move "$@" ;;
   current) current ;;
   bar)     cmd_bar ;;
-  *) die "usage: ctx use <careerplug|clickk|alf> | startup | go <n> | move <n> | current | bar" ;;
+  *) die "usage: ctx use <alf|clickk|careerplug> | startup | go <n> | move <n> | current | bar" ;;
 esac
