@@ -269,6 +269,11 @@ exec /usr/libexec/xdg-desktop-portal-wlr
 exec wl-clip-persist --clipboard regular
 exec systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
 
+# Clipboard history: record every copy into cliphist, pick with $mod+Shift+v.
+exec wl-paste --type text  --watch cliphist store
+exec wl-paste --type image --watch cliphist store
+bindsym $mod+Shift+v exec cliphist list | wofi --dmenu | cliphist decode | wl-copy
+
 ### Display configuration
 # Zen Browser PiP - float, sticky, small size
 for_window [app_id="zen" title="Picture-in-Picture"] {
