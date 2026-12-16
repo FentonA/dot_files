@@ -298,7 +298,11 @@
 
     if (window.__ankiVim) { try { window.__ankiVim.dispose(); } catch (e) {} }
     if (window.__ankiEditor) { try { window.__ankiEditor.dispose(); } catch (e) {} }
+    if (window.__ankiPracticeVim) { try { window.__ankiPracticeVim.dispose(); } catch (e) {} }
+    if (window.__ankiPractice) { try { window.__ankiPractice.dispose(); } catch (e) {} }
     window.__ankiVim = null;
+    window.__ankiPractice = null;
+    window.__ankiPracticeVim = null;
     window.__ankiTextarea = null;
 
     var ed = monaco.editor.create(host, {
