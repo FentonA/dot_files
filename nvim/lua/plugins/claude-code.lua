@@ -6,6 +6,7 @@ return {
     },
     config = function()
       require("claude-code").setup({
+        command = "claude --chrome",
         keymaps = {
           toggle = {
             normal = "<leader>ac",
