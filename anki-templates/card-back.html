@@ -13,6 +13,13 @@
 <h3 class="ans-h">Correct Answer</h3>
 <div id="correct-answer">{{Back}}</div>
 
+<h3 class="ans-h">Practice <span class="ans-hint">Ctrl+Enter to jump in / back out to grade</span></h3>
+<div id="practice-container"></div>
+<div id="practice-footer">
+  <div id="practice-statusbar"></div>
+  <div id="practice-score"></div>
+</div>
+
 <script src="_highlight.js"></script>
 <script>
 (function () {
@@ -197,5 +204,129 @@
       hljs.highlightElement(el);
     });
   })(40);
+
+  // ---- practice editor ----------------------------------------------------
+  //
+  // After the reveal: an empty editor to retype the correct answer while it is
+  // fresh. Not focused on load, so 1-4 still grade; Ctrl+Enter toggles focus.
+  // Each line is green once it equals the answer's line, red once it can no
+  // longer become it, unmarked while it is still a correct prefix.
+
+  if (window.__ankiPracticeVim) { try { window.__ankiPracticeVim.dispose(); } catch (e) {} }
+  if (window.__ankiPractice) { try { window.__ankiPractice.dispose(); } catch (e) {} }
+  window.__ankiPractice = null;
+  window.__ankiPracticeVim = null;
+
+  var pHost  = document.getElementById('practice-container');
+  var pBar   = document.getElementById('practice-statusbar');
+  var pScore = document.getElementById('practice-score');
+  var want   = correct === '' ? [] : correct.split('\n');
+  var pTa    = null;
+  var decos  = [];
+
+  function pValue() {
+    return window.__ankiPractice ? window.__ankiPractice.getValue()
+         : pTa ? pTa.value : '';
+  }
+
+  function grade() {
+    var got = pValue().replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+    var marks = [], good = 0;
+    for (var i = 0; i < got.length; i++) {
+      var line = got[i].replace(/\s+$/, '');
+      if (line === '') continue;
+      var target = i < want.length ? want[i] : null;
+      var state = line === target ? 'ok'
+                : target !== null && target.indexOf(line) === 0 ? null : 'bad';
+      if (state === 'ok') good++;
+      if (state) marks.push([i + 1, state]);
+    }
+    var done = good === want.length && normalise(pValue()) === correct;
+    if (pScore) {
+      pScore.textContent = done ? '✓ matches' : good + '/' + want.length + ' lines';
+      pScore.className = done ? 'done' : '';
+    }
+    if (window.__ankiPractice && window.monaco) {
+      decos = window.__ankiPractice.deltaDecorations(decos, marks.map(function (m) {
+        return {
+          range: new monaco.Range(m[0], 1, m[0], 1),
+          options: { isWholeLine: true, className: 'pr-' + m[1],
+                     linesDecorationsClassName: 'pr-gutter-' + m[1] }
+        };
+      }));
+    }
+  }
+
+  function focusPractice() {
+    var target = window.__ankiPractice || pTa;
+    if (!target) return;
+    pHost.scrollIntoView({ block: 'nearest' });
+    target.focus();
+  }
+
+  function leavePractice() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    window.scrollTo(0, 0);
+  }
+
+  function inPractice() {
+    return !!(pHost && document.activeElement && pHost.contains(document.activeElement));
+  }
+
+  // The front's global Ctrl+Enter hook calls __ankiReveal; on this side it
+  // toggles the practice editor instead of revealing.
+  window.__ankiReveal = function () { inPractice() ? leavePractice() : focusPractice(); };
+
+  function practiceTextarea() {
+    pTa = document.createElement('textarea');
+    pTa.id = 'fallback-editor';
+    pTa.spellcheck = false;
+    pHost.appendChild(pTa);
+    pTa.addEventListener('input', grade);
+  }
+
+  function practiceMonaco() {
+    var ed = monaco.editor.create(pHost, {
+      value: '',
+      language: lang,
+      theme: 'vs-dark',
+      fontSize: 14,
+      fontFamily: '"JetBrains Mono", "Fira Code", Menlo, Consolas, monospace',
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      automaticLayout: true,
+      tabSize: 4,
+      insertSpaces: true,
+      bracketPairColorization: { enabled: true },
+      autoIndent: 'full',
+      quickSuggestions: false,
+      suggestOnTriggerCharacters: false,
+      acceptSuggestionOnEnter: 'off',
+      tabCompletion: 'off',
+      wordBasedSuggestions: false,
+      parameterHints: { enabled: false },
+      hover: { enabled: false }
+    });
+    window.__ankiPractice = ed;
+    ed.onDidChangeModelContent(grade);
+    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, leavePractice);
+
+    // monaco-vim is already loaded by the question side. Ex commands are global,
+    // so these replace the question's :w / :ans until the next card redefines them.
+    if (window.MonacoVim) {
+      try {
+        window.__ankiPracticeVim = window.MonacoVim.initVimMode(ed, pBar);
+        var Vim = window.MonacoVim.VimMode.Vim;
+        Vim.defineEx('ans', 'ans', leavePractice);
+        Vim.defineEx('write', 'w', leavePractice);
+      } catch (e) { if (pBar) pBar.textContent = 'vim failed: ' + e; }
+    }
+  }
+
+  if (pHost) {
+    if (window.monaco && window.monaco.editor) practiceMonaco();
+    else practiceTextarea();
+    grade();
+  }
 })();
 </script>

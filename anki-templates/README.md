@@ -39,6 +39,16 @@ for highlight.js. On *unlocked* cards only, the reference answer gets the last
 word — locked cards ignore it, because prose answers comparing the two languages
 ("tokio vs asyncio") sniff the wrong way.
 
+## Practice editor (answer side)
+
+Below the correct answer is a second, empty editor for retyping the answer while
+it is fresh. Lines go green when they match the answer line for line, red when
+they no longer can, and stay unmarked while still a correct prefix. The footer
+counts matching lines and shows `✓ matches` when the whole answer is right.
+
+It is not focused when the answer shows, so `1`–`4` still grade. `Ctrl+Enter`
+jumps into it; `Ctrl+Enter` or `:w` jumps back out so you can grade.
+
 ## Writing code in the Back field
 
 Anki's editor has no code-block button, so the template understands **markdown

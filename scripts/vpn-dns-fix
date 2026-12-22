@@ -26,20 +26,32 @@ if resolvectl query "$PROBE" >/dev/null 2>&1 \
   exit 0
 fi
 
-if [ ! -t 0 ]; then
-  echo "vpn-dns-fix: $LINK DNS is broken, run vpn-dns-fix in a terminal" >&2
+fix() {
+  sudo $1 resolvectl dns "$LINK" 1.1.1.1 1.0.0.1 &&
+    sudo $1 resolvectl dnssec "$LINK" no &&
+    sudo $1 resolvectl flush-caches
+}
+
+# Notifications share a stack tag so a later run replaces the warning instead
+# of leaving a critical one (which never times out) on screen.
+notify() {
   command -v notify-send >/dev/null &&
-    notify-send -u critical "VPN DNS is broken" "Run vpn-dns-fix in a terminal"
+    notify-send -h string:x-dunst-stack-tag:vpn-dns-fix "$@"
+}
+
+if [ -t 0 ]; then
+  fix || { echo "vpn-dns-fix: resolvectl failed" >&2; exit 1; }
+# No terminal (sway exec at login): works without a prompt only if sudoers
+# allows resolvectl NOPASSWD.
+elif ! fix -n 2>/dev/null; then
+  echo "vpn-dns-fix: $LINK DNS is broken, run vpn-dns-fix in a terminal" >&2
+  notify -u critical "VPN DNS is broken" "Run vpn-dns-fix in a terminal"
   exit 1
 fi
 
-sudo resolvectl dns "$LINK" 1.1.1.1 1.0.0.1 &&
-  sudo resolvectl dnssec "$LINK" no &&
-  sudo resolvectl flush-caches ||
-  { echo "vpn-dns-fix: resolvectl failed" >&2; exit 1; }
-
 if resolvectl query "$PROBE" >/dev/null 2>&1; then
   echo "vpn-dns-fix: fixed, $PROBE resolves through $LINK"
+  notify -t 3000 "VPN DNS fixed" "$PROBE resolves through $LINK"
 else
   echo "vpn-dns-fix: applied, but $PROBE still does not resolve" >&2
   exit 1

@@ -15,7 +15,9 @@
 # Screen 3, split: TickTick left, Obsidian right. fonn.config also assigns
 # TickTick to workspace 13, so it comes back here when relaunched.
 13  @ticktick  ticktick
-13  @obsidian  flatpak run md.obsidian.Obsidian
+14  @obsidian  flatpak run md.obsidian.Obsidian
 
 # Spotify is the snap (/snap/bin/spotify).
-14  @spotify  spotify
+15  @spotify  spotify
+
+16 @anki  anki

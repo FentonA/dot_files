@@ -107,9 +107,15 @@
 
 [ticktick]
     appname = TickTick
+    urgency = critical
+    timeout = 0
+    background = "#c45c26"
+    foreground = "#e5e0d8"
     frame_color = "#4772FA"
+    format = "<b>⏰ %s</b>\n%b"
+    script = "/home/pibaao/dot_files/scripts/ticktick-alarm.sh"
 
-[linear]
+  [linear]
     appname = Linear
     frame_color = "#5E6AD2"
 
@@ -136,3 +142,7 @@
 [fullscreen_delay_everything]
     # Hold all notifications when any window is fullscreen (focus protection)
     fullscreen = delay
+  
+[ticktick_fullscreen]
+    appname = TickTick
+    fullscreen = show
