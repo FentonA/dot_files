@@ -40,8 +40,7 @@ windows:
         #   cargo watch -x 'test -p <crate>' -w <crate>/src
         - cargo watch -c -w crates -x "check --all-targets" -x "test -p omaha-server --lib"
         # Benchmarking pane: criterion baselines, flamegraph
-        - cargo bench   #/   cargo flamegraph --bin <bin>
-
+        - cargo bench #/   cargo flamegraph --bin <bin>
 
   # ── ds_props: the main repo ───────────────────────────────────────────────
   # Four pipelines live here: main props, fast props, leaders/h2h, alternates.
@@ -52,27 +51,10 @@ windows:
       panes:
         - nvim .
         # Fast feedback loop. --testmon reruns only tests affected by changes.
-        - # uv run pytest test/unit -q
+        -  # uv run pytest test/unit -q
         # Scratch: CLI runs, replay-event, ad-hoc queries
-        - # uv run cli --help
+        -  # uv run cli --help
 
-  # ── ds_watcher: suspension monitoring ─────────────────────────────────────
-  - watcher:
-      root: ~/ds_watcher
-      layout: main-vertical
-      panes:
-        - nvim .
-        - # uv run pytest test/unit -q
-        - # uv run cli run-pregame-watcher
-
-  # ── ds_market_dist: market blending ───────────────────────────────────────
-  - market-dist:
-      root: ~/ds_market_dist
-      layout: main-vertical
-      panes:
-        - nvim .
-        - # uv run pytest test/unit -q
-        - # uv run cli --help
 
   # ── libs: shared/read-mostly modules ──────────────────────────────────────
   # ds_functions (shared funcs for props + bet-request), ds_lu_stat_type
@@ -107,13 +89,14 @@ windows:
         #   kubectl logs -f <pod> -n deng
         #   kubectl logs <pod> -n deng --previous     (crashed pod)
         #   kubectl exec -it <pod> -n deng -- /bin/bash
-        - # ops
+        -  # ops
         # Scaling pane — this is the 90-day deliverable, keep it visible:
         #   kubectl get hpa -n deng
         #   kubectl describe hpa <name> -n deng
         #   kubectl top pods -n deng                  (needs metrics-server)
         #   kubectl scale deployment <name> -n deng --replicas=N
-        - # scaling / hpa
+        -  # scaling / hpa
+
 
   # ── aws ───────────────────────────────────────────────────────────────────
   # S3 for checkpoints, feature parquet, model artifacts. EKS for kubeconfigs.
@@ -122,10 +105,11 @@ windows:
       layout: main-vertical
       panes:
         # Sanity check first thing: aws sts get-caller-identity
-        - # aws sts get-caller-identity
+        -  # aws sts get-caller-identity
         # Checkpoint browsing — the replay superpower lives here:
         #   aws s3 ls s3://swish-analytics-<sport>/ds_props/checkpoints/<env>/<event_id>/
-        - # s3
+        -  # s3
+
 
   # ── db ────────────────────────────────────────────────────────────────────
   # dadbod-ui in nvim as primary; mycli/pgcli as the REPL fallback.
@@ -138,7 +122,8 @@ windows:
         - nvim -c DBUI
         # mycli -h <sport>.pro.primary.db.swish.engineering -u <user>
         # pgcli for the AWS Postgres side
-        - # mycli / pgcli
+        -  # mycli / pgcli
+
 
   # ── ci ────────────────────────────────────────────────────────────────────
   # Deploys run through GitHub Actions → ArgoCD.
@@ -149,7 +134,8 @@ windows:
       panes:
         - nvim .github/workflows/
         - gh run list --limit 15 || true
-        - # gh run watch <id> --exit-status ; gh run view <id> --log-failed
+        -  # gh run watch <id> --exit-status ; gh run view <id> --log-failed
+
 
   # ── notes ─────────────────────────────────────────────────────────────────
   # The confusion list. Names, acronyms, "what is outboxing", the stuff that's
