@@ -184,7 +184,9 @@ the same Waybar config.
 `hyprctl`. The layout files are shared, so an app added to one opens in both.
 Apps that are not installed are skipped; `hypr-ctx layout alf --dry-run` shows
 what would open, and `$XDG_RUNTIME_DIR/hypr/*/layout.log` what happened. Waybar's
-`custom/ctx` there is `hypr-ctx bar`.
+`custom/ctx` there is `hypr-ctx bar`. Mail is aerc in its own ghostty window
+instead of Thunderbird: Mod+M or Mod+minus shows it. Its accounts stay in
+`~/.config/aerc/accounts.conf`, which is in `.gitignore`.
 
 A workspace number may repeat, which is how screens 3 and 4 of the default desk
 come up split between two apps. They open left to right in file order, and
