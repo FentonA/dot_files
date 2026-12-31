@@ -73,14 +73,33 @@ pacman)
   sudo pacman -Syu --noconfirm
   # rustup comes from the repos here rather than via rustup.rs — that was the
   # intent of the block that used to sit, unreachable, after the Rust section.
+  # valkey is Arch's replacement for redis, which left the repos. ruby is for
+  # tmuxinator and cronie for the gh-notify crontab, both further down.
   sudo pacman -S --noconfirm --needed \
-    git curl unzip fish tmux neovim ripgrep fd gnupg \
-    postgresql-libs redis \
-    nginx docker jq \
+    base-devel git curl unzip fish tmux neovim ripgrep fd gnupg \
+    postgresql-libs valkey \
+    nginx docker jq python \
     dunst rofi wl-clipboard xclip \
     fprintd \
     aws-cli \
-    rustup
+    rustup ruby cronie
+
+  # The desktop: everything config/hypr, config/waybar and their scripts run.
+  # Sway and wofi are here because symlinks.sh links their configs too.
+  echo "===> Installing the Hyprland desktop..."
+  sudo pacman -S --noconfirm --needed \
+    hyprland hyprlock hypridle xorg-xwayland \
+    xdg-desktop-portal-hyprland xdg-desktop-portal-gtk \
+    waybar swaybg swaync libnotify \
+    ghostty kitty starship \
+    aerc w3m \
+    grim slurp cliphist wl-clip-persist \
+    pipewire-pulse wireplumber libpulse pavucontrol \
+    bluez bluez-utils blueman nm-connection-editor \
+    brightnessctl ddcutil power-profiles-daemon \
+    polkit-kde-agent gnome-keyring \
+    ttf-jetbrains-mono-nerd otf-montserrat noto-fonts noto-fonts-emoji \
+    sway wofi
   ;;
 brew)
   brew install \
@@ -108,6 +127,10 @@ echo "===> Installing tmuxinator..."
 if ! command -v tmuxinator &>/dev/null; then
   if [ "$PKG_MANAGER" = brew ]; then
     brew install tmuxinator
+  elif [ "$PKG_MANAGER" = pacman ]; then
+    # Arch's per-user gem folder is not on PATH; ~/.local/bin is (config.fish).
+    gem install --user-install --bindir "$HOME/.local/bin" tmuxinator ||
+      echo "  WARN: gem install tmuxinator failed; install it by hand"
   elif command -v gem &>/dev/null; then
     gem install --user-install tmuxinator ||
       echo "  WARN: gem install tmuxinator failed; install it by hand"
@@ -136,7 +159,35 @@ pacman)
     git clone https://aur.archlinux.org/yay.git /tmp/yay
     (cd /tmp/yay && makepkg -si --noconfirm)
   fi
-  yay -S --noconfirm slack-desktop discord zen-browser ghostty 2>/dev/null || true
+  # One at a time, so that one broken AUR package does not take the rest with
+  # it, and never silently: these fail more often than repo packages do.
+  install_app() {
+    # $1 = name, $2 = package
+    echo "===> Installing $1 ($2)..."
+    if ! yay -S --noconfirm --needed "$2"; then
+      echo ""
+      echo "  !!! WARNING: $1 did NOT install."
+      echo "  !!! Try it by hand: yay -S $2"
+      echo ""
+      return 1
+    fi
+  }
+  install_app Slack slack-desktop || true
+  install_app Discord discord || true
+  # -bin: plain zen-browser compiles the whole browser.
+  install_app Zen zen-browser-bin || true
+  install_app TickTick ticktick || true
+  install_app Obsidian obsidian || true
+  # Not spotify-launcher: its command is not `spotify`, which the layouts run.
+  install_app Spotify spotify || true
+  install_app Anki anki || true
+  if install_app NordVPN nordvpn-bin; then
+    # The client only talks to its daemon, and only for members of the group.
+    { getent group nordvpn >/dev/null || sudo groupadd -r nordvpn; } &&
+      sudo usermod -aG nordvpn "$USER" &&
+      sudo systemctl enable --now nordvpnd ||
+      echo "  WARNING: NordVPN is installed, but its service or group setup failed"
+  fi
   ;;
 brew)
   brew install --cask slack discord zen ghostty 2>/dev/null || true
@@ -222,25 +273,46 @@ if [ "$OS" = linux ]; then
   echo "===> Configuring keyboard..."
   bash "$DOTFILES_DIR/scripts/keyboard.sh"
 
-  echo "===> Configuring autostart..."
-  bash "$DOTFILES_DIR/scripts/autostart.sh"
+  # Not on Arch: Hyprland and sway start their own apps, from
+  # config/hypr/profiles and config/sway/profiles. autostart.sh would add a
+  # second copy of each, plus dunst, and an old-style hyprland.conf.
+  if [ "$PKG_MANAGER" != pacman ]; then
+    echo "===> Configuring autostart..."
+    bash "$DOTFILES_DIR/scripts/autostart.sh"
+  fi
 
   echo "===> Starting services..."
   sudo systemctl enable --now docker 2>/dev/null || true
   sudo usermod -aG docker "$USER" 2>/dev/null || true
+  if [ "$PKG_MANAGER" = pacman ]; then
+    # Arch enables nothing on install. Without cronie the crontab below is
+    # written but never runs.
+    for svc in cronie bluetooth; do
+      sudo systemctl enable --now "$svc" ||
+        echo "  WARNING: could not start $svc; try: sudo systemctl enable --now $svc"
+    done
+  fi
 
   if ! swapon --show | grep -q '/swapfile'; then
     echo "===> Creating 8G swapfile..."
-    sudo fallocate -l 8G /swapfile
-    sudo chmod 600 /swapfile
-    sudo mkswap /swapfile
+    if [ "$PKG_MANAGER" = pacman ] && [ "$(findmnt -no FSTYPE /)" = btrfs ]; then
+      # A plain file cannot be swap on btrfs; swapon would fail and end this run.
+      sudo btrfs filesystem mkswapfile --size 8g /swapfile
+    else
+      sudo fallocate -l 8G /swapfile
+      sudo chmod 600 /swapfile
+      sudo mkswap /swapfile
+    fi
     sudo swapon /swapfile
     grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
   fi
 
   # Redis forks to snapshot; without this it fails under memory pressure.
-  grep -q 'vm.overcommit_memory' /etc/sysctl.conf ||
-    echo 'vm.overcommit_memory = 1' | sudo tee -a /etc/sysctl.conf
+  # Arch does not read /etc/sysctl.conf, only /etc/sysctl.d.
+  SYSCTL_FILE=/etc/sysctl.conf
+  if [ "$PKG_MANAGER" = pacman ]; then SYSCTL_FILE=/etc/sysctl.d/99-redis.conf; fi
+  grep -q 'vm.overcommit_memory' "$SYSCTL_FILE" ||
+    echo 'vm.overcommit_memory = 1' | sudo tee -a "$SYSCTL_FILE"
 
   # ── GitHub notification cron ───────────────────────────────────────────────
   # Linux-only, and it lives inside this guard for a reason: gh-notify.sh
@@ -250,6 +322,11 @@ if [ "$OS" = linux ]; then
   # needs Full Disk Access on /usr/sbin/cron before cron runs at all.)
   # $DOTFILES_DIR, not a hardcoded /home/$USER.
   CRON_JOB="*/5 * * * * $DOTFILES_DIR/scripts/gh-notify.sh"
+  if [ "$PKG_MANAGER" = pacman ]; then
+    # With no crontab yet, `crontab -l` fails, and `set -e` then ends the
+    # subshell below before it adds the job. Start from an empty one.
+    crontab -l &>/dev/null || crontab - </dev/null
+  fi
   crontab -l 2>/dev/null | grep -q 'gh-notify' ||
     (
       crontab -l 2>/dev/null
@@ -305,6 +382,8 @@ fi
 echo ""
 echo "===> Verifying..."
 VERIFY_FAILED=0
+# Where tmuxinator went; fish has it on PATH, this bash may not.
+if [ "$PKG_MANAGER" = pacman ]; then PATH="$HOME/.local/bin:$PATH"; fi
 check() {
   # $1 = command to look for, $2 = how to get it if missing
   if command -v "$1" &>/dev/null; then
@@ -335,6 +414,22 @@ if [ "$OS" = mac ]; then
   check psql "open a new fish shell (keg-only libpq PATH)"
 fi
 
+if [ "$PKG_MANAGER" = pacman ]; then
+  check slack "yay -S slack-desktop"
+  check discord "sudo pacman -S discord"
+  check zen-browser "yay -S zen-browser-bin"
+  check ticktick "yay -S ticktick"
+  check obsidian "sudo pacman -S obsidian"
+  check spotify "yay -S spotify"
+  check anki "sudo pacman -S anki"
+  check nordvpn "yay -S nordvpn-bin"
+  for c in Hyprland hyprlock hypridle waybar swaybg swaync rofi ghostty kitty \
+    starship aerc w3m grim slurp cliphist wl-clip-persist brightnessctl \
+    pavucontrol blueman-manager nm-connection-editor crontab; do
+    check "$c" "see the pacman lists above"
+  done
+fi
+
 # Symlinks are the actual point of the repo — a broken one is silent otherwise.
 for l in ~/.config/fish/config.fish ~/.config/nvim ~/.config/ghostty/config \
   ~/.config/tmuxinator ~/.tmux.conf; do
@@ -360,6 +455,11 @@ echo "  1. Fill in ~/.aws/credentials"
 echo "  2. Log out and back in (docker group + default shell)"
 if [ "$OS" = linux ]; then
   echo "  3. Run: fprintd-enroll"
+fi
+if [ "$PKG_MANAGER" = pacman ]; then
+  echo "  4. Get the two wallpapers (see the top of scripts/dune-theme);"
+  echo "     until then the background is plain dark"
+  echo "  5. After logging back in: nordvpn login"
 fi
 echo ""
 echo "  Job-specific shell config goes in ~/.config/fish/<name>.local.fish"

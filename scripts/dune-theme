@@ -14,6 +14,7 @@
 #   dune.png        Hypr-dune/hypr/images/dune.png
 #   dune-black.png  Hypr-dune-black/hypr/images/dune_dark.png
 # from https://github.com/jemhv/hypr-dune
+# Without them the background is plain dark, here and on the lock screen.
 
 set -uo pipefail
 
@@ -25,11 +26,12 @@ die() { echo "dune-theme: $*" >&2; exit 1; }
 current() { basename "$(readlink -f "$LINK")"; }
 
 wallpaper() {
-  local img="$WALLS/dune.png" old
-  [ "$(current)" = black ] && img="$WALLS/dune-black.png"
-  [ -f "$img" ] || die "no wallpaper at $img (see the top of this script)"
+  local img="$WALLS/dune.png" color="#051835" old args
+  [ "$(current)" = black ] && img="$WALLS/dune-black.png" color="#10100f"
+  args=(-c "$color")
+  [ -r "$img" ] && args+=(-m fill -i "$img")
   old=$(pgrep -u "$UID" -x swaybg)
-  setsid -f swaybg -m fill -i "$img" >/dev/null 2>&1
+  setsid -f swaybg "${args[@]}" >/dev/null 2>&1
   # The new one goes up before the old one goes away, so there is no gap.
   if [ -n "$old" ]; then sleep 0.7; kill $old 2>/dev/null; fi
 }

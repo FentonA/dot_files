@@ -25,7 +25,8 @@ bash ~/dot_files/scripts/symlinks.sh
 |---|---|---|---|
 | CLI packages, GUI apps, gh, kubectl, rust, asdf, tmuxinator | ✅ | ✅ | ✅ |
 | Symlinks | ✅ | ✅ | ✅ (skips sway/waybar/wofi/dunst) |
-| keyboard.sh, autostart.sh, systemd, swapfile, sysctl | ✅ | ✅ | ⏭️ skipped |
+| keyboard.sh, systemd, swapfile, sysctl | ✅ | ✅ | ⏭️ skipped |
+| autostart.sh | ✅ | ⏭️ skipped (Hyprland and sway start their own apps) | ⏭️ skipped |
 | gh-notify cron | ✅ | ✅ | ⏭️ skipped |
 
 `bootstrap.sh` ends with a verify pass that checks for the *commands* and the
