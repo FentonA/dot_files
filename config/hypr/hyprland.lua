@@ -17,8 +17,6 @@ local term       = "ghostty --config-file=" .. os.getenv("HOME") .. "/.config/gh
 local termBackup = "kitty"
 local rofi       = "rofi -config ~/.config/rofi/dune.rasi"
 local menu       = rofi .. " -show drun"
--- Not in the repo. Source: Hypr-dune/hypr/images/dune.png in the rice above.
-local wallpaper  = "~/.local/share/backgrounds/dune.png"
 local bin        = os.getenv("HOME") .. "/.local/bin/"
 
 local dsp = hl.dsp
@@ -44,18 +42,25 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 
 ---- Look: Hypr-dune ----
 
-local active   = { colors = { "rgb(859ae5)", "rgb(a0e7e5)" }, angle = 45 }
-local inactive = "rgb(ffaebc)"
+-- Colors of the current theme. ~/.config/dune links to config/dune/blue or
+-- config/dune/black; scripts/dune-theme (Mod+t) switches it.
+local ok, theme = pcall(dofile, config .. "dune/hypr.lua")
+if not ok then -- no theme linked yet: run scripts/symlinks.sh
+    theme = {
+        border_size = 2, active = "rgb(859ae5)", inactive = "rgb(595959)",
+        tab_active = "rgb(859ae5)", tab_inactive = "rgb(131313)", background = "rgb(131313)",
+    }
+end
 
 hl.config({
     general = {
         gaps_in     = 5,
         gaps_out    = 20,
-        border_size = 3,
+        border_size = theme.border_size,
         layout      = "dwindle",
         col = {
-            active_border   = active,
-            inactive_border = inactive,
+            active_border   = theme.active,
+            inactive_border = theme.inactive,
         },
     },
 
@@ -87,13 +92,13 @@ hl.config({
     -- Tabs (Mod+w / Mod+s). The rice has none, so these borrow its colors.
     group = {
         col = {
-            border_active   = active,
-            border_inactive = inactive,
+            border_active   = theme.active,
+            border_inactive = theme.inactive,
         },
         groupbar = {
             col = {
-                active   = "rgb(859ae5)",
-                inactive = "rgb(094873)",
+                active   = theme.tab_active,
+                inactive = theme.tab_inactive,
             },
             text_color = "rgb(f0fff0)",
         },
@@ -102,7 +107,7 @@ hl.config({
     misc = {
         force_default_wallpaper = 0, -- swaybg draws the wallpaper
         disable_hyprland_logo   = true,
-        background_color        = "rgb(094873)",
+        background_color        = theme.background,
     },
 })
 
@@ -245,6 +250,9 @@ hl.bind(mod .. " + Tab", function()
 end, held)
 hl.bind(mod .. " + mouse_down", dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up",   dsp.focus({ workspace = "e-1" }))
+
+-- Blue or black theme
+hl.bind(mod .. " + T", run(bin .. "dune-theme toggle"))
 
 -- Mod + left drag moves a window, Mod + right drag resizes it
 hl.bind(mod .. " + mouse:272", dsp.window.drag(),   { mouse = true })
@@ -408,7 +416,7 @@ hl.layer_rule({
 -- Runs once per session, not on reload.
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE")
-    hl.exec_cmd("swaybg -m fill -i " .. wallpaper)
+    hl.exec_cmd(bin .. "dune-theme wallpaper")
     hl.exec_cmd("waybar -c ~/.config/waybar/hyprland.jsonc -s ~/.config/waybar/hyprland.css")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")

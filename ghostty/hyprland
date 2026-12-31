@@ -1,5 +1,6 @@
 # Loaded only by Hyprland, on top of `config` (see config/hypr/hyprland.lua).
 # Hypr-dune's kitty settings in ghostty terms.
+# Blue or black, whichever scripts/dune-theme picked
 theme = dune
 font-family = JetBrainsMono Nerd Font
 font-size = 12

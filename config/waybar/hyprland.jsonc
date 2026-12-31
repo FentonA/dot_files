@@ -1,11 +1,12 @@
-// Waybar for Hyprland, from Hypr-dune (https://github.com/jemhv/hypr-dune).
+// Waybar for Hyprland, the flat bar of Hypr-dune-black (https://github.com/jemhv/hypr-dune).
 // Started by config/hypr/hyprland.lua; sway uses `config`.
+// Colors come from the current theme, see hyprland.css.
 {
     "layer": "top",
     "spacing": 0,
 
-    "modules-left": ["custom/appmenu", "tray", "hyprland/submap"],
-    "modules-center": ["hyprland/workspaces", "clock"],
+    "modules-left": ["custom/appmenu", "clock", "tray", "hyprland/submap"],
+    "modules-center": ["hyprland/workspaces"],
     "modules-right": ["group/system", "group/power", "network"],
 
     // Workspaces
@@ -13,11 +14,11 @@
         "on-click": "activate",
         "active-only": false,
         "all-outputs": true,
-        "format": "{}",
+        "format": "{icon}",
         "format-icons": {
-            "urgent":   "",
-            "active":   "",
-            "default":  ""
+            "active": "",
+            "special": "",
+            "default": ""
         },
         "persistent-workspaces": {
             "*": 5

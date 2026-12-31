@@ -104,9 +104,12 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/config/hypr/share" ~/.config/hypr/share
   link "$DOTFILES_DIR/config/kitty/dune.conf" ~/.config/kitty-dune/kitty.conf
   link "$DOTFILES_DIR/config/rofi/dune.rasi" ~/.config/rofi/dune.rasi
-  link "$DOTFILES_DIR/config/starship/dune.toml" ~/.config/starship/dune.toml
   link "$DOTFILES_DIR/ghostty/hyprland" ~/.config/ghostty/hyprland
-  link "$DOTFILES_DIR/ghostty/themes/dune" ~/.config/ghostty/themes/dune
+  # The current dune theme, blue unless scripts/dune-theme picked another. Kept
+  # if it is already there, so a re-run does not undo your choice.
+  [ -e ~/.config/dune ] || link "$DOTFILES_DIR/config/dune/blue" ~/.config/dune
+  link ~/.config/dune/ghostty ~/.config/ghostty/themes/dune
+  link ~/.config/dune/starship.toml ~/.config/starship/dune.toml
   link "$DOTFILES_DIR/config/wofi/style.css" ~/.config/wofi/style.css
 
   # sway-layout onto PATH. ~/.local/bin is already there ahead of
@@ -118,6 +121,8 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/scripts/vpn-connect" ~/.local/bin/vpn-connect
   link "$DOTFILES_DIR/scripts/vpn-dns-fix" ~/.local/bin/vpn-dns-fix
   link "$DOTFILES_DIR/scripts/sway-copy-selection" ~/.local/bin/sway-copy-selection
+  link "$DOTFILES_DIR/scripts/shot" ~/.local/bin/shot
+  link "$DOTFILES_DIR/scripts/dune-theme" ~/.local/bin/dune-theme
 
   # The login-screen half (the session launcher in /opt and the .desktop entries
   # in /usr/share/wayland-sessions) needs root and is NOT done here — run

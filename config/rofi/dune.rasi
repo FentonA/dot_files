@@ -9,14 +9,12 @@ configuration {
 
 @theme "/dev/null"
 
+/* bg0, bg1, fg0 of the current theme (scripts/dune-theme) */
+@import "~/.config/dune/rofi.rasi"
+
 
 * {
     font:   "JetBrainsMono Nerd Font Medium 12";
-
-    bg0:     #051835D9;
-    bg1:     #094873D9;
-    bg3:     #dc5367;
-    fg0:     #eeffff;
 
     background-color:   transparent;
     text-color:         @fg0;

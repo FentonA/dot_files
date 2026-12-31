@@ -1,1 +1,2 @@
 - After real install: try Ironbar, then ashell. Also awww, matugen, niri. Write ctx in Rust.
+- Dune wallpaper rotation: ~/Pictures/Wallpapers/dune/{day,night}, awww + matugen + systemd timer
