@@ -1,0 +1,349 @@
+-- Hyprland: the port of config/sway/common.
+--
+-- Lua config, checked against Hyprland 0.57 (https://wiki.hypr.land/configuring/).
+-- When you change a binding in config/sway/common, change it here too.
+-- Validate an edit with:  Hyprland --verify-config -c config/hypr/hyprland.lua
+--
+-- Not ported: contexts (scripts/ctx) and startup layouts (scripts/sway-layout).
+-- Both talk to sway through swaymsg, so Mod+1..0 are plain workspaces here.
+
+---- Variables ----
+
+local mod        = "SUPER"
+local term       = "ghostty"
+local termBackup = "kitty"
+local menu       = "wofi --show drun --style ~/.config/wofi/style.css"
+local bin        = os.getenv("HOME") .. "/.local/bin/"
+
+-- Dark charcoal + burnt sienna, as in sway's client.* colors.
+local sienna   = "rgb(c45c26)"
+local charcoal = "rgb(0f0f0f)"
+local cream    = "rgb(e5e0d8)"
+local dim      = "rgb(444441)"
+
+local dsp = hl.dsp
+
+---- Outputs ----
+
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+
+---- Look, input, layout ----
+
+hl.config({
+    general = {
+        -- sway's defaults: no gaps, 2px border.
+        gaps_in     = 0,
+        gaps_out    = 0,
+        border_size = 2,
+        layout      = "dwindle",
+        col = {
+            active_border   = sienna,
+            inactive_border = charcoal,
+        },
+    },
+
+    decoration = {
+        rounding = 0,
+        shadow   = { enabled = false },
+        blur     = { enabled = false },
+    },
+
+    animations = { enabled = false },
+
+    -- Groups stand in for sway's tabbed and stacking layouts.
+    group = {
+        col = {
+            border_active          = sienna,
+            border_inactive        = charcoal,
+            border_locked_active   = sienna,
+            border_locked_inactive = charcoal,
+        },
+        groupbar = {
+            gradients           = true, -- fill the tab, not just an underline
+            indicator_height    = 0,
+            height              = 22,
+            font_size           = 12,
+            rounding            = 0,
+            gradient_rounding   = 0,
+            gaps_in             = 0,
+            gaps_out            = 0,
+            text_color          = cream,
+            text_color_inactive = dim,
+            col = {
+                active          = sienna,
+                inactive        = charcoal,
+                locked_active   = sienna,
+                locked_inactive = charcoal,
+            },
+        },
+    },
+
+    dwindle = {
+        preserve_split = true, -- needed by togglesplit (Mod+e)
+        force_split    = 2,    -- new windows open right/below, like sway
+    },
+
+    binds = {
+        movefocus_cycles_groupfirst = true, -- Mod+h/l walks the tabs first
+    },
+
+    input = {
+        kb_layout    = "us",
+        kb_options   = "ctrl:swapcaps",
+        follow_mouse = 1,
+
+        touchpad = {
+            tap_to_click         = true,
+            tap_and_drag         = true,
+            drag_lock            = 0,    -- release the moment you lift
+            clickfinger_behavior = true, -- two-finger press = right click
+        },
+    },
+
+    misc = {
+        disable_hyprland_logo   = true,
+        force_default_wallpaper = 0,
+        background_color        = charcoal, -- shows if the wallpaper is missing
+    },
+})
+
+-- Three fingers to copy the highlighted text. sway uses a three-finger HOLD;
+-- Hyprland's gestures have no hold or tap, so here it is a swipe down.
+hl.gesture({
+    fingers   = 3,
+    direction = "down",
+    action    = function() hl.exec_cmd(bin .. "sway-copy-selection") end,
+})
+
+---- Helpers ----
+
+local function run(cmd) return dsp.exec_cmd(cmd) end
+
+-- sway repeats a held binding by default; Hyprland has to be told.
+local held = { repeating = true }
+
+-- Mod+w / Mod+s. sway turns the whole container into tabs, while Hyprland's
+-- group.toggle() only wraps the focused window, so pull in the other tiled
+-- windows on the workspace as well. `stacked` is a global setting: switching
+-- one group between tabs and a stack switches every group.
+local function tab_workspace(stacked)
+    return function()
+        hl.config({ group = { groupbar = { stacked = stacked } } })
+        local win = hl.get_active_window()
+        if not win or win.floating or win.group then return end
+        hl.dispatch(dsp.group.toggle())
+        local group = win.group
+        if not group then return end
+        for _, other in ipairs(hl.get_workspace_windows(win.workspace)) do
+            if other.address ~= win.address and not other.floating and not other.group then
+                group:add(other)
+            end
+        end
+        hl.dispatch(dsp.focus({ window = win }))
+    end
+end
+
+-- Mod+e. Out of tabs if tabbed, otherwise flip the split direction.
+local function toggle_split()
+    local win = hl.get_active_window()
+    if win and win.group then
+        hl.dispatch(dsp.group.toggle())
+    else
+        hl.dispatch(dsp.layout("togglesplit"))
+    end
+end
+
+-- Mod+space. Jump between the floating and the tiled windows.
+local function focus_mode_toggle()
+    local win = hl.get_active_window()
+    if win and win.floating then
+        hl.dispatch(dsp.window.cycle_next({ tiled = true }))
+    else
+        hl.dispatch(dsp.window.cycle_next({ floating = true }))
+    end
+end
+
+-- Screenshots of the focused window or screen. scripts/shot asks swaymsg where
+-- those are, so its `window` and `screen` modes fail here. Same result as shot:
+-- clipboard plus a file in ~/Pictures/Screenshots.
+local function grab(args)
+    hl.exec_cmd([[d="$HOME/Pictures/Screenshots"; f="$d/$(date +%Y-%m-%d_%H-%M-%S).png"; mkdir -p "$d"; ]]
+        .. "grim " .. args .. [[ "$f" && wl-copy --type image/png < "$f" && ]]
+        .. [[notify-send -a shot -i camera-photo "Screenshot copied" "$(basename "$f")"]])
+end
+
+local function shot_window()
+    local w = hl.get_active_window()
+    if not w then return end
+    grab(string.format("-g '%d,%d %dx%d'", w.at.x, w.at.y, w.size.x, w.size.y))
+end
+
+local function shot_screen()
+    local m = hl.get_active_monitor()
+    if m then grab("-o '" .. m.name .. "'") end
+end
+
+local directions = {
+    { "H", "left" }, { "J", "down" }, { "K", "up" }, { "L", "right" },
+    { "Left", "left" }, { "Down", "down" }, { "Up", "up" }, { "Right", "right" },
+}
+
+---- Key bindings ----
+
+-- Basics
+hl.bind(mod .. " + Return",         run(term))
+hl.bind(mod .. " + SHIFT + Return", run(termBackup))
+hl.bind(mod .. " + Q",              dsp.window.close())
+hl.bind(mod .. " + D",              run(menu))
+hl.bind(mod .. " + SHIFT + C",      dsp.reload_config())
+hl.bind(mod .. " + SHIFT + E", run(
+    [[[ "$(hyprland-dialog --title 'Exit' --apptitle 'Exit Hyprland?' --text 'This ends your session.' --buttons 'Cancel;Yes, exit')" = 'Yes, exit' ] && hyprctl dispatch 'hl.dsp.exit()']]))
+
+-- Mod + left drag moves a window, Mod + right drag resizes it
+hl.bind(mod .. " + mouse:272", dsp.window.drag(),   { mouse = true })
+hl.bind(mod .. " + mouse:273", dsp.window.resize(), { mouse = true })
+
+-- Focus and move
+for _, d in ipairs(directions) do
+    hl.bind(mod .. " + " .. d[1],         dsp.focus({ direction = d[2] }), held)
+    hl.bind(mod .. " + SHIFT + " .. d[1], dsp.window.move({ direction = d[2] }), held)
+end
+
+-- Workspaces. `follow = false` keeps you where you are, as sway does.
+for i = 1, 10 do
+    local key = i % 10
+    hl.bind(mod .. " + " .. key,         dsp.focus({ workspace = i }))
+    hl.bind(mod .. " + SHIFT + " .. key, dsp.window.move({ workspace = i, follow = false }))
+end
+
+-- Layout. Preselect applies to the next window only, not permanently.
+hl.bind(mod .. " + B",             dsp.layout("preselect r")) -- splith
+hl.bind(mod .. " + V",             dsp.layout("preselect d")) -- splitv
+hl.bind(mod .. " + S",             tab_workspace(true))       -- stacking
+hl.bind(mod .. " + W",             tab_workspace(false))      -- tabbed
+hl.bind(mod .. " + E",             toggle_split)
+hl.bind(mod .. " + F",             dsp.window.fullscreen())
+hl.bind(mod .. " + SHIFT + Space", dsp.window.float({ action = "toggle" }))
+hl.bind(mod .. " + Space",         focus_mode_toggle)
+-- Mod+a (focus parent) has no Hyprland equivalent: there are no containers.
+
+-- Scratchpad: a special workspace. It shows everything in it at once, where
+-- sway cycles through one window at a time.
+hl.bind(mod .. " + SHIFT + minus", dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+hl.bind(mod .. " + minus",         dsp.workspace.toggle_special("scratchpad"))
+
+-- Audio
+hl.bind("XF86AudioRaiseVolume", run("pactl set-sink-volume @DEFAULT_SINK@ +5%"), held)
+hl.bind("XF86AudioLowerVolume", run("pactl set-sink-volume @DEFAULT_SINK@ -5%"), held)
+hl.bind("XF86AudioMute",        run("pactl set-sink-mute @DEFAULT_SINK@ toggle"))
+hl.bind("XF86AudioMicMute",     run("pactl set-source-mute @DEFAULT_SOURCE@ toggle"))
+
+-- Brightness. --class=backlight because the panel's device number changes
+-- between boots (see config/sway/common).
+hl.bind(mod .. " + F8",         run("brightnessctl --class=backlight set 10%-"), held)
+hl.bind(mod .. " + F9",         run("brightnessctl --class=backlight set +10%"), held)
+hl.bind(mod .. " + SHIFT + F8", run("brightnessctl --device='system76::kbd_backlight' set 25-"), held)
+hl.bind(mod .. " + SHIFT + F9", run("brightnessctl --device='system76::kbd_backlight' set +25"), held)
+
+-- Screenshots
+hl.bind("Print",                   run(bin .. "shot region"))
+hl.bind("SHIFT + Print",           run(bin .. "shot full"))
+hl.bind(mod .. " + Print",         shot_window)
+hl.bind(mod .. " + SHIFT + Print", shot_screen)
+hl.bind(mod .. " + SHIFT + S",     run(bin .. "shot region"))
+
+-- Clipboard history
+hl.bind(mod .. " + SHIFT + V", run("cliphist list | wofi --dmenu | cliphist decode | wl-copy"))
+
+-- Monitor input switching
+hl.bind("F13", run("ddcutil --bus 25 setvcp 60 0x11"))
+hl.bind("F14", run("ddcutil --bus 25 setvcp 60 0x19"))
+
+---- Ctrl+S mode (CapsLock/Ctrl + S, then single keys; s or Escape leaves) ----
+
+hl.bind("CTRL + S", dsp.submap("sway"))
+hl.define_submap("sway", function()
+    for i = 1, 10 do
+        local key = tostring(i % 10)
+        hl.bind(key, dsp.focus({ workspace = i }))
+        if i <= 5 then
+            hl.bind("SHIFT + " .. key, dsp.window.move({ workspace = i, follow = false }))
+            hl.bind("CTRL + " .. key,  dsp.focus({ workspace = i }))
+        end
+    end
+
+    -- With and without Ctrl still held
+    for _, prefix in ipairs({ "", "CTRL + " }) do
+        hl.bind(prefix .. "Left",  dsp.focus({ workspace = "e-1" }), held)
+        hl.bind(prefix .. "Right", dsp.focus({ workspace = "e+1" }), held)
+        hl.bind(prefix .. "H",     dsp.focus({ direction = "left" }), held)
+        hl.bind(prefix .. "J",     dsp.focus({ direction = "down" }), held)
+        hl.bind(prefix .. "K",     dsp.focus({ direction = "up" }), held)
+        hl.bind(prefix .. "L",     dsp.focus({ direction = "right" }), held)
+    end
+
+    hl.bind("Return",    run(term))
+    hl.bind("D",         run("wofi --show drun"))
+    hl.bind("Q",         dsp.window.close())
+    hl.bind("F",         dsp.window.fullscreen())
+    hl.bind("R",         dsp.reload_config())
+    hl.bind("backslash", dsp.layout("preselect r"))
+    hl.bind("minus",     dsp.layout("preselect d"))
+    -- Leave the mode first, so slurp gets Escape.
+    hl.bind("P", function()
+        hl.dispatch(dsp.submap("reset"))
+        hl.exec_cmd(bin .. "shot region")
+    end)
+
+    hl.bind("S",      dsp.submap("reset"))
+    hl.bind("Escape", dsp.submap("reset"))
+end)
+
+---- Resize mode ----
+
+hl.bind(mod .. " + R", dsp.submap("resize"))
+hl.define_submap("resize", function()
+    local step = {
+        left = { x = -10, y = 0 }, right = { x = 10, y = 0 },
+        up   = { x = 0, y = -10 }, down  = { x = 0, y = 10 },
+    }
+    for _, d in ipairs(directions) do
+        local s = step[d[2]]
+        hl.bind(d[1], dsp.window.resize({ x = s.x, y = s.y, relative = true }), held)
+    end
+    hl.bind("Return", dsp.submap("reset"))
+    hl.bind("Escape", dsp.submap("reset"))
+end)
+
+---- Window rules ----
+
+-- Picture-in-Picture: float, on every workspace, no border.
+-- Hyprland matches the whole string, hence the .* where sway needs none.
+hl.window_rule({
+    name        = "pip",
+    match       = { title = ".*(Picture-in-Picture|Picture in picture).*" },
+    float       = true,
+    pin         = true,
+    border_size = 0,
+})
+hl.window_rule({
+    name  = "pip-zen",
+    match = { class = ".*zen.*", title = ".*Picture-in-Picture.*" },
+    size  = { 400, 225 },
+    move  = { 1500, 800 },
+})
+
+---- Startup: daemons only, no apps ----
+
+-- Runs once per session, not on reload.
+hl.on("hyprland.start", function()
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE")
+    hl.exec_cmd("swaybg -i /home/pibaao/Downloads/neo.png -m fill")
+    hl.exec_cmd("waybar -c ~/.config/waybar/hyprland.jsonc -s ~/.config/waybar/hyprland.css")
+    hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+    hl.exec_cmd("dunst")
+    hl.exec_cmd("bluetoothctl")
+    hl.exec_cmd("wl-clip-persist --clipboard regular")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)

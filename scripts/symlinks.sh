@@ -8,7 +8,7 @@
 #   * anything real already sitting at the destination is moved aside to
 #     .pre-dotfiles.bak rather than clobbered.
 #
-# Linux-only desktop configs (sway/waybar/wofi/dunst) are skipped on macOS.
+# Linux-only desktop configs (sway/hyprland/waybar/wofi/dunst) are skipped on macOS.
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 echo "===> Symlinking configs from $DOTFILES_DIR..."
@@ -82,7 +82,7 @@ link "$DOTFILES_DIR/anki-templates" ~/anki-templates
 link "$DOTFILES_DIR/layouts" ~/.config/sway-layouts
 
 # ── linux desktop ─────────────────────────────────────────────────────────────
-# sway/waybar/wofi/dunst are Wayland-only; none of it means anything on macOS.
+# sway/hyprland/waybar/wofi/dunst are Wayland-only; none of it means anything on macOS.
 if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/dunst/dunstrc" ~/.config/dunst/dunstrc
   # `common` holds everything the session profiles share; `config` and each
@@ -94,6 +94,11 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/config/sway/profiles" ~/.config/sway/profiles
   link "$DOTFILES_DIR/config/waybar/config" ~/.config/waybar/config
   link "$DOTFILES_DIR/config/waybar/style.css" ~/.config/waybar/style.css
+  # Hyprland: its own config, plus a Waybar config that hyprland.lua starts by
+  # path. hyprland.css imports style.css, so both must sit in ~/.config/waybar.
+  link "$DOTFILES_DIR/config/hypr/hyprland.lua" ~/.config/hypr/hyprland.lua
+  link "$DOTFILES_DIR/config/waybar/hyprland.jsonc" ~/.config/waybar/hyprland.jsonc
+  link "$DOTFILES_DIR/config/waybar/hyprland.css" ~/.config/waybar/hyprland.css
   link "$DOTFILES_DIR/config/wofi/style.css" ~/.config/wofi/style.css
 
   # sway-layout onto PATH. ~/.local/bin is already there ahead of
@@ -114,7 +119,7 @@ if [ "$OS" = linux ]; then
 # The macOS counterparts of the sway desk: AeroSpace holds the workspaces and
 # the Caps+S mode, Karabiner holds the keyboard. Neither means anything on Linux.
 else
-  echo "  skip (linux only): dunst, sway, waybar, wofi"
+  echo "  skip (linux only): dunst, sway, hyprland, waybar, wofi"
 
   link "$DOTFILES_DIR/config/aerospace/aerospace.toml" ~/.config/aerospace/aerospace.toml
 

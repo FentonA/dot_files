@@ -1,0 +1,14 @@
+/* Hyprland additions to style.css. Its modules use other names than sway's:
+   the current workspace is .active (not .focused), the mode is #submap. */
+@import url("style.css");
+
+#workspaces button.active {
+    color: #e5e0d8;
+    box-shadow: inset 0 -2px #c45c26;
+}
+
+#submap {
+    padding: 0 12px;
+    background-color: #c45c26;
+    color: #e5e0d8;
+}
