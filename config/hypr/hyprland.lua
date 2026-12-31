@@ -1,4 +1,5 @@
--- Hyprland: the port of config/sway/common.
+-- Hyprland: the keys and behavior of config/sway/common, with the look of
+-- Hypr-dune (https://github.com/jemhv/hypr-dune, commit 55b626d).
 --
 -- Lua config, checked against Hyprland 0.57 (https://wiki.hypr.land/configuring/).
 -- When you change a binding in config/sway/common, change it here too.
@@ -10,74 +11,113 @@
 ---- Variables ----
 
 local mod        = "SUPER"
-local term       = "ghostty"
+-- The extra file holds the dune theme, font and padding; the main ghostty config
+-- that sway uses stays as it is.
+local term       = "ghostty --config-file=" .. os.getenv("HOME") .. "/.config/ghostty/hyprland"
 local termBackup = "kitty"
-local menu       = "wofi --show drun --style ~/.config/wofi/style.css"
+local rofi       = "rofi -config ~/.config/rofi/dune.rasi"
+local menu       = rofi .. " -show drun"
+-- Not in the repo. Source: Hypr-dune/hypr/images/dune.png in the rice above.
+local wallpaper  = "~/.local/share/backgrounds/dune.png"
 local bin        = os.getenv("HOME") .. "/.local/bin/"
 
--- Dark charcoal + burnt sienna, as in sway's client.* colors.
-local sienna   = "rgb(c45c26)"
-local charcoal = "rgb(0f0f0f)"
-local cream    = "rgb(e5e0d8)"
-local dim      = "rgb(444441)"
-
 local dsp = hl.dsp
+
+---- Environment ----
+
+-- Seen only by programs started from Hyprland, so sway keeps its own look.
+local config = os.getenv("HOME") .. "/.config/"
+hl.env("XCURSOR_SIZE", "23")
+hl.env("KITTY_CONFIG_DIRECTORY", config .. "kitty-dune")
+
+-- Puts our ghostty.desktop ahead of the packaged one, for rofi.
+local share = config .. "hypr/share"
+local dirs  = os.getenv("XDG_DATA_DIRS") or ""
+if dirs == "" then dirs = "/usr/local/share:/usr/share" end
+if not dirs:find(share, 1, true) then
+    hl.env("XDG_DATA_DIRS", share .. ":" .. dirs)
+end
 
 ---- Outputs ----
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
----- Look, input, layout ----
+---- Look: Hypr-dune ----
+
+local active   = { colors = { "rgb(859ae5)", "rgb(a0e7e5)" }, angle = 45 }
+local inactive = "rgb(ffaebc)"
 
 hl.config({
     general = {
-        -- sway's defaults: no gaps, 2px border.
-        gaps_in     = 0,
-        gaps_out    = 0,
-        border_size = 2,
+        gaps_in     = 5,
+        gaps_out    = 20,
+        border_size = 3,
         layout      = "dwindle",
         col = {
-            active_border   = sienna,
-            inactive_border = charcoal,
+            active_border   = active,
+            inactive_border = inactive,
         },
     },
 
     decoration = {
-        rounding = 0,
-        shadow   = { enabled = false },
-        blur     = { enabled = false },
+        rounding           = 10,
+        active_opacity     = 0.9,
+        inactive_opacity   = 0.8,
+        fullscreen_opacity = 1.0,
+
+        shadow = {
+            enabled      = true,
+            range        = 30,
+            render_power = 3,
+            color        = 0x66000000,
+        },
+
+        blur = {
+            enabled           = true,
+            size              = 3,
+            passes            = 2,
+            new_optimizations = true,
+            ignore_opacity    = false,
+            xray              = true,
+        },
     },
 
-    animations = { enabled = false },
+    animations = { enabled = true },
 
-    -- Groups stand in for sway's tabbed and stacking layouts.
+    -- Tabs (Mod+w / Mod+s). The rice has none, so these borrow its colors.
     group = {
         col = {
-            border_active          = sienna,
-            border_inactive        = charcoal,
-            border_locked_active   = sienna,
-            border_locked_inactive = charcoal,
+            border_active   = active,
+            border_inactive = inactive,
         },
         groupbar = {
-            gradients           = true, -- fill the tab, not just an underline
-            indicator_height    = 0,
-            height              = 22,
-            font_size           = 12,
-            rounding            = 0,
-            gradient_rounding   = 0,
-            gaps_in             = 0,
-            gaps_out            = 0,
-            text_color          = cream,
-            text_color_inactive = dim,
             col = {
-                active          = sienna,
-                inactive        = charcoal,
-                locked_active   = sienna,
-                locked_inactive = charcoal,
+                active   = "rgb(859ae5)",
+                inactive = "rgb(094873)",
             },
+            text_color = "rgb(f0fff0)",
         },
     },
 
+    misc = {
+        force_default_wallpaper = 0, -- swaybg draws the wallpaper
+        disable_hyprland_logo   = true,
+        background_color        = "rgb(094873)",
+    },
+})
+
+hl.curve("myBezier", { type = "bezier", points = { {0.05, 0.9}, {0.1, 1.05} } })
+
+hl.animation({ leaf = "windows",     enabled = true, speed = 7,  bezier = "myBezier" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 7,  bezier = "default", style = "popin 80%" })
+hl.animation({ leaf = "border",      enabled = true, speed = 10, bezier = "default" })
+hl.animation({ leaf = "borderangle", enabled = true, speed = 8,  bezier = "default" })
+hl.animation({ leaf = "fade",        enabled = true, speed = 7,  bezier = "default" })
+hl.animation({ leaf = "workspaces",  enabled = true, speed = 6,  bezier = "default" })
+
+---- Input and layout: behaves like sway ----
+
+hl.config({
     dwindle = {
         preserve_split = true, -- needed by togglesplit (Mod+e)
         force_split    = 2,    -- new windows open right/below, like sway
@@ -98,12 +138,6 @@ hl.config({
             drag_lock            = 0,    -- release the moment you lift
             clickfinger_behavior = true, -- two-finger press = right click
         },
-    },
-
-    misc = {
-        disable_hyprland_logo   = true,
-        force_default_wallpaper = 0,
-        background_color        = charcoal, -- shows if the wallpaper is missing
     },
 })
 
@@ -199,6 +233,19 @@ hl.bind(mod .. " + SHIFT + C",      dsp.reload_config())
 hl.bind(mod .. " + SHIFT + E", run(
     [[[ "$(hyprland-dialog --title 'Exit' --apptitle 'Exit Hyprland?' --text 'This ends your session.' --buttons 'Cancel;Yes, exit')" = 'Yes, exit' ] && hyprctl dispatch 'hl.dsp.exit()']]))
 
+-- Lock screen. The rice uses Mod+L, which is focus right here.
+hl.bind(mod .. " + Escape", run("pidof hyprlock || hyprlock"))
+
+-- The rice's other keys, where yours leave them free. Its Mod+B, C, J, L, M, Q,
+-- R, S and V are already taken or do what one of your keys does.
+hl.bind(mod .. " + G", run(menu))
+hl.bind(mod .. " + Tab", function()
+    hl.dispatch(dsp.window.cycle_next())
+    hl.dispatch(dsp.window.bring_to_top())
+end, held)
+hl.bind(mod .. " + mouse_down", dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + mouse_up",   dsp.focus({ workspace = "e-1" }))
+
 -- Mod + left drag moves a window, Mod + right drag resizes it
 hl.bind(mod .. " + mouse:272", dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", dsp.window.resize(), { mouse = true })
@@ -253,7 +300,7 @@ hl.bind(mod .. " + SHIFT + Print", shot_screen)
 hl.bind(mod .. " + SHIFT + S",     run(bin .. "shot region"))
 
 -- Clipboard history
-hl.bind(mod .. " + SHIFT + V", run("cliphist list | wofi --dmenu | cliphist decode | wl-copy"))
+hl.bind(mod .. " + SHIFT + V", run("cliphist list | " .. rofi .. " -dmenu -p Clipboard | cliphist decode | wl-copy"))
 
 -- Monitor input switching
 hl.bind("F13", run("ddcutil --bus 25 setvcp 60 0x11"))
@@ -283,7 +330,7 @@ hl.define_submap("sway", function()
     end
 
     hl.bind("Return",    run(term))
-    hl.bind("D",         run("wofi --show drun"))
+    hl.bind("D",         run(menu))
     hl.bind("Q",         dsp.window.close())
     hl.bind("F",         dsp.window.fullscreen())
     hl.bind("R",         dsp.reload_config())
@@ -317,7 +364,7 @@ end)
 
 ---- Window rules ----
 
--- Picture-in-Picture: float, on every workspace, no border.
+-- Picture-in-Picture: float, on every workspace, no border (as in sway).
 -- Hyprland matches the whole string, hence the .* where sway needs none.
 hl.window_rule({
     name        = "pip",
@@ -333,13 +380,38 @@ hl.window_rule({
     move  = { 1500, 800 },
 })
 
+-- Apps cannot maximize themselves out of the layout
+hl.window_rule({
+    name           = "suppress-maximize",
+    match          = { class = ".*" },
+    suppress_event = "maximize",
+})
+
+-- Small utilities opened from the bar
+hl.window_rule({
+    name  = "float-utilities",
+    match = { class = "(nm-connection-editor|blueman-manager|.*pavucontrol)" },
+    float = true,
+})
+
+-- rofi is a layer, not a window, so window blur does not reach it.
+-- ignore_alpha keeps the blur out of its transparent rounded corners.
+hl.layer_rule({
+    name         = "rofi-blur",
+    match        = { namespace = "rofi" },
+    blur         = true,
+    ignore_alpha = 0.5,
+})
+
 ---- Startup: daemons only, no apps ----
 
 -- Runs once per session, not on reload.
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=Hyprland HYPRLAND_INSTANCE_SIGNATURE")
-    hl.exec_cmd("swaybg -i /home/pibaao/Downloads/neo.png -m fill")
+    hl.exec_cmd("swaybg -m fill -i " .. wallpaper)
     hl.exec_cmd("waybar -c ~/.config/waybar/hyprland.jsonc -s ~/.config/waybar/hyprland.css")
+    hl.exec_cmd("hypridle")
+    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
     hl.exec_cmd("dunst")
     hl.exec_cmd("bluetoothctl")

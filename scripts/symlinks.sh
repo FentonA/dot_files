@@ -95,10 +95,18 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/config/waybar/config" ~/.config/waybar/config
   link "$DOTFILES_DIR/config/waybar/style.css" ~/.config/waybar/style.css
   # Hyprland: its own config, plus a Waybar config that hyprland.lua starts by
-  # path. hyprland.css imports style.css, so both must sit in ~/.config/waybar.
+  # path. Sway keeps config + style.css.
   link "$DOTFILES_DIR/config/hypr/hyprland.lua" ~/.config/hypr/hyprland.lua
   link "$DOTFILES_DIR/config/waybar/hyprland.jsonc" ~/.config/waybar/hyprland.jsonc
   link "$DOTFILES_DIR/config/waybar/hyprland.css" ~/.config/waybar/hyprland.css
+  link "$DOTFILES_DIR/config/hypr/hyprlock.conf" ~/.config/hypr/hyprlock.conf
+  link "$DOTFILES_DIR/config/hypr/hypridle.conf" ~/.config/hypr/hypridle.conf
+  link "$DOTFILES_DIR/config/hypr/share" ~/.config/hypr/share
+  link "$DOTFILES_DIR/config/kitty/dune.conf" ~/.config/kitty-dune/kitty.conf
+  link "$DOTFILES_DIR/config/rofi/dune.rasi" ~/.config/rofi/dune.rasi
+  link "$DOTFILES_DIR/config/starship/dune.toml" ~/.config/starship/dune.toml
+  link "$DOTFILES_DIR/ghostty/hyprland" ~/.config/ghostty/hyprland
+  link "$DOTFILES_DIR/ghostty/themes/dune" ~/.config/ghostty/themes/dune
   link "$DOTFILES_DIR/config/wofi/style.css" ~/.config/wofi/style.css
 
   # sway-layout onto PATH. ~/.local/bin is already there ahead of

@@ -70,6 +70,13 @@ if test (uname) = Linux
     end
 end
 
+# ── prompt: Hypr-dune's starship theme, in Hyprland only ──────────────────────
+# Sway, macOS and ssh sessions keep the plain fish prompt.
+if status is-interactive; and set -q HYPRLAND_INSTANCE_SIGNATURE; and type -q starship
+    set -gx STARSHIP_CONFIG $HOME/.config/starship/dune.toml
+    starship init fish | source
+end
+
 # ── machine- and job-local config (untracked) ─────────────────────────────────
 # Anything employer-specific or secret-adjacent lives in ~/.config/fish/*.local.fish
 # and stays out of this repo — swish.local.fish, careerplug.local.fish, etc.

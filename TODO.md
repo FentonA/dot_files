@@ -1,0 +1,1 @@
+- After real install: try Ironbar, then ashell. Also awww, matugen, niri. Write ctx in Rust.

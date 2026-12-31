@@ -1,107 +1,176 @@
-// Waybar for Hyprland. Started by config/hypr/hyprland.lua; sway uses `config`.
+// Waybar for Hyprland, from Hypr-dune (https://github.com/jemhv/hypr-dune).
+// Started by config/hypr/hyprland.lua; sway uses `config`.
 {
-    // "layer": "top", // Waybar at top layer
-    // "position": "bottom", // Waybar position (top|bottom|left|right)
-    "height": 40, // Waybar height (to be removed for auto height)
-    // "width": 1280, // Waybar width
-    "spacing": 4, // Gaps between modules (4px)
-    // Choose the order of the modules
-    "modules-left": ["hyprland/workspaces", "hyprland/submap"],
-    "modules-center": ["hyprland/window", "clock"],
-    "modules-right": ["idle_inhibitor", "pulseaudio", "network", "cpu", "memory", "temperature", "backlight", "hyprland/language", "battery", "battery#bat2", "tray"],
-    // Modules configuration
-    // show-special lists the scratchpad while it holds windows, which is what
-    // sway/scratchpad was for. There is no hyprland/scratchpad module.
-    "hyprland/workspaces": {
-        "format": "{name}",
+    "layer": "top",
+    "spacing": 0,
+
+    "modules-left": ["custom/appmenu", "tray", "hyprland/submap"],
+    "modules-center": ["hyprland/workspaces", "clock"],
+    "modules-right": ["group/system", "group/power", "network"],
+
+    // Workspaces
+    "hyprland/workspaces" : {
+        "on-click": "activate",
+        "active-only": false,
         "all-outputs": true,
+        "format": "{}",
+        "format-icons": {
+            "urgent":   "",
+            "active":   "",
+            "default":  ""
+        },
+        "persistent-workspaces": {
+            "*": 5
+        },
+        // Lists the scratchpad while it holds windows
         "show-special": true
     },
+
+    // Ctrl+S and resize mode. Hidden the rest of the time. Not in the rice.
     "hyprland/submap": {
-        "format": "<span style=\"italic\">{}</span>"
-    },
-    "idle_inhibitor": {
-        "format": "{icon}",
-        "format-icons": {
-            "activated": "",
-            "deactivated": ""
-        }
-    },
-    "tray": {
-        // "icon-size": 21,
-        "spacing": 10
-    },
-    "clock": {
-      "timezone": "America/New_York",
-      "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
-      "format": "{:%a %b %d  %I:%M %p}",
-      "format-alt": "{:%Y-%m-%d}",
-      "on-click": "flatpak run org.gnome.Calendar"
-    },
-    "cpu": {
-        "format": "{usage}% ",
+        "format": "{}",
         "tooltip": false
     },
-    "memory": {
-        "format": "{}% "
+
+    // Rofi Application Launcher
+    "custom/appmenu": {
+        // START APPS LABEL
+        "format": " ",
+        // END APPS LABEL
+        "on-click": "sleep 0.2; rofi -config ~/.config/rofi/dune.rasi -show drun",
+        "tooltip": false
     },
-    "temperature": {
-        // "thermal-zone": 2,
-        // "hwmon-path": "/sys/class/hwmon/hwmon2/temp1_input",
-        "critical-threshold": 80,
-        // "format-critical": "{temperatureC}°C {icon}",
-        "format": "{temperatureC}°C {icon}",
-        "format-icons": ["", "", ""]
+
+    // Group Hardware
+    "group/system": {
+        "orientation": "horizontal",
+        "modules": [
+            "bluetooth",
+            "pulseaudio/slider",
+        "pulseaudio"
+
+        ]
     },
-    "backlight": {
-        // "device": "acpi_video1",
-        "format": "{percent}% {icon}",
-        "format-icons": ["", "", "", "", "", "", "", "", ""]
+
+    // Group Power
+    "group/power": {
+        "orientation": "horizontal",
+        "modules": [
+            "backlight",
+            "battery",
+            "power-profiles-daemon",
+        ]
     },
+
+    // Clock
+    "clock": {
+        "format": "{:%H:%M %a}",
+        "tooltip-format": "<big>{:%d %m %Y}</big>\n<tt><small>{calendar}</small></tt>",
+        // START CLOCK FORMAT
+        "format-alt": "{:%Y-%m-%d}"
+        // END CLOCK FORMAT
+    },
+
+    // Network
+    "network": {
+        "format": "{ifname}",
+        "format-wifi": " ",
+        "format-ethernet": " ",
+        "format-disconnected": "No Net",
+        "tooltip-format": " {ifname} via {gwaddr}",
+        "tooltip-format-wifi": "  {ifname} @ {essid}\nIP: {ipaddr}\nStrength: {signalStrength}%\nFreq: {frequency}MHz\nUp: {bandwidthUpBits} Down: {bandwidthDownBits}",
+        "tooltip-format-ethernet": " {ifname}\nIP: {ipaddr}\n up: {bandwidthUpBits} down: {bandwidthDownBits}",
+        "tooltip-format-disconnected": "Disconnected",
+        "max-length": 50,
+        "on-click": "nm-connection-editor",
+    },
+
+    // Battery
     "battery": {
         "states": {
-            // "good": 95,
+            "good": 95,
             "warning": 30,
             "critical": 15
         },
-        "format": "{capacity}% {icon}",
-        "format-charging": "{capacity}% ",
-        "format-plugged": "{capacity}% ",
-        "format-alt": "{time} {icon}",
-        // "format-good": "", // An empty format will hide the module
-        // "format-full": "",
-        "format-icons": ["", "", "", "", ""]
+        "interval": 1,
+        "format": "{icon} {capacity}%",
+        "format-charging": " {capacity}%",
+        //"format-good": "",
+        "format-full": " {capacity}%",
+        "format-icons": [" ", " ", " ", " ", " "]
     },
-    "battery#bat2": {
-        "bat": "BAT0"
+    // Power Profile
+    "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip-format": "Power profile: {profile}\nDriver: {driver}",
+    "tooltip": true,
+    "format-icons": {
+        "default": " ",
+        "performance": "",
+        "balanced": " ",
+        "power-saver": ""
+        }
     },
-    "network": {
-        // "interface": "wlp2*", // (Optional) To force the use of this interface
-        "format-wifi": "{essid} ({signalStrength}%) ",
-        "format-ethernet": "{ipaddr}/{cidr} ",
-        "tooltip-format": "{ifname} via {gwaddr} ",
-        "format-linked": "{ifname} (No IP) ",
-        "format-disconnected": "Disconnected ⚠",
-        "format-alt": "{ifname}: {ipaddr}/{cidr}"
-    },
+
+    // Pulseaudio
     "pulseaudio": {
         // "scroll-step": 1, // %, can be a float
-        "format": "{volume}% {icon} {format_source}",
-        "format-bluetooth": "{volume}% {icon} {format_source}",
-        "format-bluetooth-muted": " {icon} {format_source}",
-        "format-muted": " {format_source}",
-        "format-source": "{volume}% ",
+        "format": "{volume}%",
+        "format-bluetooth": "{volume}% {format_source}",
+        "format-bluetooth-muted": " {format_source}",
+        "format-muted": "{format_source}",
+        "format-source": "{volume}%",
         "format-source-muted": "",
         "format-icons": {
-            "headphone": "",
-            "hands-free": "",
-            "headset": "",
-            "phone": "",
-            "portable": "",
-            "car": "",
-            "default": ["", "", ""]
+            "headphone": " ",
+            "headset": " ",
+            "phone": " ",
+            "portable": " ",
+            "car": " ",
+            "default": [" ", " ", " "]
         },
         "on-click": "pavucontrol"
     },
-}
 
+    "pulseaudio/slider": {
+        "min": 0,
+        "max": 100,
+       "orientation": "horizontal",
+        "modules": [
+        "highlight",
+        "trough",
+    ]
+},
+
+    //brightness
+
+    "backlight": {
+        "tooltip": false,
+        "format": "{icon} {percent}%",
+        "interval":1,
+        "on-scroll-up": "brightnessctl --class=backlight set 10%+",
+        "on-scroll-down": "brightnessctl --class=backlight set 10%-",
+        "format-icons": ["", ""],
+
+    },
+    // System tray
+    "tray": {
+        "icon-size": 20,
+        "spacing": 10
+    },
+
+    // Bluetooth
+    "bluetooth": {
+        "format": " {status}",
+        "format-connected-battery": " {device_alias} {device_battery_percentage}%",
+        "format-disabled": " {status}",
+        "format-off": " {status}",
+        "interval": 30,
+        "on-click": "rfkill unblock bluetooth",
+        "on-click-middle": "blueman-manager",
+        "on-click-right": "rfkill block bluetooth",
+        "on-scroll-up": "bluetoothctl power on",
+        "on-scroll-down": "bluetoothctl power off",
+        "format-no-controller": " {status}"
+    },
+}
