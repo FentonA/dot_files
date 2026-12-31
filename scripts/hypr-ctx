@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""hypr-ctx: scripts/ctx and scripts/sway-layout for Hyprland.
+
+    hypr-ctx use <alf|clickk|careerplug>   switch context, open what is missing
+    hypr-ctx startup                       open all three, ending on alf (login)
+    hypr-ctx go <n>                        focus screen n of the current context
+    hypr-ctx move <n>                      move the focused window to screen n
+    hypr-ctx current                       print the current context
+    hypr-ctx bar                           Waybar module (JSON lines, event driven)
+    hypr-ctx layout <context> --dry-run    show what a context would open
+
+Same contexts, workspace numbers and layout files as Sway: alf 11-19, clickk
+21-29, careerplug 31-39, opened from ~/.config/sway-layouts/<context>.layout.
+See scripts/sway-layout for the layout format and why it works the way it does.
+
+An app that is not installed is skipped, and one whose command fails without
+opening a window is not waited for.
+
+The current context and the log (layout.log) are kept in Hyprland's own runtime
+directory, so every login starts fresh on alf and Sway's state is never touched.
+Python rather than bash so that it does not need jq.
+"""
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+BASES = {"alf": 10, "clickk": 20, "careerplug": 30}
+LABELS = {"alf": "ALF", "clickk": "CK", "careerplug": "CP"}
+DEFAULT = "alf"
+
+HOME = os.path.expanduser("~")
+LAYOUT_DIR = os.environ.get("SWAY_LAYOUT_DIR", HOME + "/.config/sway-layouts")
+TIMEOUT = float(os.environ.get("SWAY_LAYOUT_TIMEOUT", 30))  # per app, seconds
+LATE = float(os.environ.get("SWAY_LAYOUT_LATE", 120))  # @ lines: keep watching this long
+FAILED_GRACE = 1.5  # after a launch command fails, wait this much longer
+
+# The layouts say plain `ghostty`; here it gets the Hyprland look, like Mod+Return.
+GHOSTTY = HOME + "/.config/ghostty/hyprland"
+
+# Hyprland and Waybar do not have ~/.local/bin on PATH.
+if HOME + "/.local/bin" not in os.environ.get("PATH", "").split(":"):
+    os.environ["PATH"] = HOME + "/.local/bin:" + os.environ.get("PATH", "/usr/bin")
+
+
+def die(msg):
+    sys.exit("hypr-ctx: " + msg)
+
+
+SIGNATURE = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+if not SIGNATURE:
+    die("not in a Hyprland session")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hypr", SIGNATURE)
+STATE = RUN + "/ctx"
+LOCK = RUN + "/ctx.lock"
+CLAIMS = RUN + "/ctx.claims"
+LOG = RUN + "/layout.log"
+
+
+# ---- Hyprland ----
+
+def query(what):
+    out = subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True).stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        return []
+
+
+def dispatch(lua):
+    out = subprocess.run(["hyprctl", "dispatch", lua], capture_output=True, text=True).stdout.strip()
+    if out != "ok":
+        print("hypr-ctx: %s: %s" % (lua, out), file=sys.stderr)
+
+
+def focus(ws):
+    dispatch("hl.dsp.focus({ workspace = %d })" % ws)
+
+
+def windows(match=None, ws=None):
+    """Windows, oldest first. `match` is a class, exact but ignoring case.
+    stableId is used as the id: unlike the address, it is never reused. A window
+    in the scratchpad has a workspace without an id."""
+    found = []
+    for w in query("clients"):
+        if ws is not None and w["workspace"].get("id") != ws:
+            continue
+        if match and match.lower() not in (w["class"].lower(), w["initialClass"].lower()):
+            continue
+        found.append(w)
+    return sorted(found, key=lambda w: int(w["stableId"], 16))
+
+
+# ---- Contexts ----
+
+def current():
+    try:
+        with open(STATE) as fh:
+            name = fh.read().strip()
+    except OSError:
+        return DEFAULT
+    return name if name in BASES else DEFAULT
+
+
+def screen(arg):
+    if not re.fullmatch("[1-9]", arg or ""):
+        die("screen must be 1-9, got %r" % arg)
+    return BASES[current()] + int(arg)
+
+
+def use(name, open_apps=True):
+    if name not in BASES:
+        die("usage: hypr-ctx use <alf|clickk|careerplug>")
+    with open(STATE, "w") as fh:
+        fh.write(name + "\n")
+    dispatch('hl.dsp.event("ctx")')  # redraws the bar even if no workspace changes
+
+    # One layout run at a time, since each one moves the focus around. A second
+    # Mod+F<n> waits here. Launched apps do not inherit the lock.
+    with open(LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if open_apps:
+            apply_layout(name)
+        # Another context picked meanwhile gets the focus instead.
+        if current() == name:
+            focus(BASES[name] + 1)
+
+
+# ---- Layouts ----
+
+def log(msg):
+    line = time.strftime("%H:%M:%S ") + msg
+    print(line, file=sys.stderr)
+    with open(LOG, "a") as fh:
+        fh.write(line + "\n")
+
+
+def read_layout(name):
+    """[(workspace or None, app or None, command)]"""
+    path = os.path.join(LAYOUT_DIR, name + ".layout")
+    try:
+        with open(path) as fh:
+            lines = [l.strip() for l in fh]
+    except OSError as err:
+        die("cannot read %s: %s" % (path, err.strerror))
+    slots = []
+    for line in lines:
+        if not line or line.startswith("#"):
+            continue
+        m = re.fullmatch(r"(\d+|-)\s+(?:@(\S+)\s+)?(.+)", line)
+        if not m:
+            log("skip: cannot read %r" % line)
+            continue
+        slots.append((None if m[1] == "-" else int(m[1]), m[2], m[3]))
+    return slots
+
+
+def missing(cmd):
+    """The name of what is not installed, or None. Looks behind the two wrappers
+    the layouts use, so a missing app does not cost a detour to its screen."""
+    words = cmd.split()
+    if not shutil.which(words[0]):
+        return words[0]
+    if words[0] == "zen-space" and not shutil.which("zen"):
+        return "zen"
+    if words[:2] == ["flatpak", "run"] and len(words) > 2 and not words[2].startswith("-"):
+        if subprocess.run(["flatpak", "info", words[2]], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode:
+            return words[2]
+    return None
+
+
+def launch(cmd):
+    if cmd.split()[0] == "ghostty" and os.path.exists(GHOSTTY):
+        cmd = cmd.replace("ghostty", "ghostty --config-file=" + GHOSTTY, 1)
+    # Its own session, so the app outlives this script.
+    return subprocess.Popen(["sh", "-c", cmd], start_new_session=True, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def claim_new(match, before):
+    """The oldest window of this app that is not in `before` and that no other
+    run or watcher has taken."""
+    os.makedirs(CLAIMS, exist_ok=True)
+    for w in windows(match):
+        if w["stableId"] in before:
+            continue
+        try:
+            os.mkdir(os.path.join(CLAIMS, w["stableId"]))
+        except FileExistsError:
+            continue
+        return w
+    return None
+
+
+def place(w, ws):
+    if w["workspace"].get("id") != ws:
+        dispatch('hl.dsp.window.move({ workspace = %d, follow = false, window = "address:%s" })'
+                 % (ws, w["address"]))
+
+
+def wait_for(found, proc):
+    """found() once it is true. None after TIMEOUT, or soon after the launch
+    command failed."""
+    deadline = time.monotonic() + TIMEOUT
+    failed = False
+    while time.monotonic() < deadline:
+        got = found()
+        if got:
+            return got
+        if not failed and proc.poll():
+            failed = True
+            deadline = min(deadline, time.monotonic() + FAILED_GRACE)
+        time.sleep(0.25)
+    return None
+
+
+def apply_layout(name, dry=False):
+    log("applying layout '%s'" % name)
+    used = {}  # slots so far, per workspace and per (workspace, app)
+    slots = read_layout(name)
+    for ws, match, cmd in slots:
+        if ws is None:
+            continue
+        slot, mslot = used.get(ws, 0), used.get((ws, match), 0)
+        used[ws], used[ws, match] = slot + 1, mslot + 1
+        where = "workspace %d: " % ws
+
+        # With @app, this app's windows decide whether the slot is filled.
+        # Without it, any window does.
+        here = windows(match, ws)
+        if len(here) > (mslot if match else slot):
+            if dry:
+                log(where + "already open: " + cmd)
+            continue
+        absent = missing(cmd)
+        if absent:
+            log(where + "%s is not installed, skipping" % absent)
+            continue
+        if dry:
+            log(where + "would open %s%s" % (cmd, " (as @%s)" % match if match else ""))
+            continue
+
+        log(where + cmd)
+        before = {w["stableId"] for w in windows(match)} if match else set()
+        focus(ws)
+        if slot and windows(ws=ws):  # a shared screen: open on the right
+            dispatch('hl.dsp.layout("preselect r")')
+        started = time.time()
+        proc = launch(cmd)
+
+        if not match:
+            if not wait_for(lambda: len(windows(ws=ws)) > len(here), proc):
+                log(where + "no window, moving on")
+            continue
+
+        got = wait_for(lambda: claim_new(match, before), proc)
+        if got:
+            place(got, ws)
+            log(where + "%s window up" % match)
+        elif proc.poll():
+            log(where + "'%s' failed (exit %d), skipping" % (cmd, proc.returncode))
+            continue
+        else:
+            log(where + "no %s window yet, watching for it in the background" % match)
+        subprocess.Popen([sys.executable, os.path.realpath(__file__), "_watch", match, str(ws),
+                          str(started + LATE), *before], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # `-` lines: apps with no screen of their own.
+    for ws, _, cmd in slots:
+        if ws is not None or missing(cmd):
+            continue
+        if dry:
+            log("would start (no screen): " + cmd)
+        elif subprocess.run(["pgrep", "-f", "--", re.escape(cmd)], stdout=subprocess.DEVNULL).returncode:
+            log("no screen: " + cmd)
+            launch(cmd)
+    log("done")
+
+
+def watch(match, ws, until, before):
+    """Background half of an @ line: whenever the workspace has no window of
+    this app, the next new one goes there. For slow apps and splash windows."""
+    while time.time() < until:
+        if not windows(match, ws):
+            w = claim_new(match, before)
+            if w:
+                place(w, ws)
+                log("workspace %d: late %s window, moved here" % (ws, match))
+        time.sleep(1)
+
+
+# ---- Waybar ----
+
+RING, DOT, BOX = "\uf192", "\uf111", "\uf187"
+
+
+def accent():
+    """@accent of the current dune theme. Pango markup cannot use CSS colors."""
+    try:
+        with open(HOME + "/.config/dune/waybar.css") as fh:
+            return re.search(r"accent\s+(#\w{6})", fh.read())[1]
+    except (OSError, TypeError):
+        return "#f0fff0"
+
+
+def render(urgent):
+    """The context's name, then a dot per screen: ringed is focused, dim is
+    empty, accent-colored wants attention. Screens 6-9 show only while open. A
+    workspace outside the context follows after a middle dot."""
+    name, color = current(), accent()
+    base = BASES[name]
+    spaces = query("workspaces")
+    open_ids = {w.get("id") for w in spaces}
+    here = (query("activeworkspace") or {}).get("id") or 0
+    calling = set()
+    if urgent:
+        for w in windows():
+            if w["address"] in urgent:
+                calling.add(w["workspace"].get("id"))
+        if here in calling:
+            urgent.clear()
+            calling.discard(here)
+
+    def dot(ws):
+        if ws == here:
+            return '<span foreground="%s">%s</span>' % (color, RING)
+        if ws in calling:
+            return '<span foreground="%s">%s</span>' % (color, DOT)
+        if ws in open_ids:
+            return DOT
+        return '<span alpha="35%%">%s</span>' % DOT
+
+    parts = [dot(base + n) for n in range(1, 10) if n <= 5 or base + n in open_ids | {here}]
+    if here > 0 and not base < here < base + 10:
+        parts.append('<span alpha="50%%">·</span> <span foreground="%s">%d</span>' % (color, here))
+    if any(w["name"] == "special:scratchpad" and w["windows"] for w in spaces):
+        parts.append(BOX)
+    return json.dumps({
+        "text": '<span foreground="%s"><b>%s</b></span>  %s' % (color, LABELS[name], " ".join(parts)),
+        "tooltip": "context: %s (workspaces %d-%d)" % (name, base + 1, base + 9),
+        "class": name,
+    })
+
+
+def bar():
+    """Redraws on Hyprland's events; no polling. Ends when Hyprland does."""
+    redraw = re.compile(r"(workspace|createworkspace|destroyworkspace|moveworkspace|focusedmon"
+                        r"|openwindow|closewindow|movewindow|activespecial|urgent|custom)(v2)?>>")
+    sock = socket.socket(socket.AF_UNIX)
+    sock.connect(RUN + "/.socket2.sock")
+    urgent, last, rest = set(), None, ""
+    while True:
+        line = render(urgent)
+        if line != last:
+            print(line, flush=True)
+            last = line
+        dirty = False
+        while not dirty:
+            data = sock.recv(65536)
+            if not data:
+                return
+            *events, rest = (rest + data.decode("utf-8", "replace")).split("\n")
+            for event in events:
+                if event.startswith("urgent>>"):
+                    urgent.add("0x" + event[8:])
+                dirty = dirty or bool(redraw.match(event))
+
+
+def main():
+    cmd, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    arg = args[0] if args else ""
+    if cmd == "use":
+        use(arg)
+    elif cmd == "startup":
+        for name in BASES:
+            use(name)
+        use(DEFAULT, open_apps=False)
+    elif cmd == "go":
+        focus(screen(arg))
+    elif cmd == "move":
+        dispatch("hl.dsp.window.move({ workspace = %d, follow = false })" % screen(arg))
+    elif cmd == "current":
+        print(current())
+    elif cmd == "bar":
+        try:
+            bar()
+        except (BrokenPipeError, KeyboardInterrupt):
+            os._exit(0)
+    elif cmd == "layout" and arg in BASES and args[1:] == ["--dry-run"]:
+        apply_layout(arg, dry=True)
+    elif cmd == "_watch":
+        watch(arg, int(args[1]), float(args[2]), set(args[3:]))
+    else:
+        die("usage: hypr-ctx use <alf|clickk|careerplug> | startup | go <n> | move <n> | current | bar"
+            " | layout <context> --dry-run")
+
+
+if __name__ == "__main__":
+    main()

@@ -5,8 +5,7 @@
 -- When you change a binding in config/sway/common, change it here too.
 -- Validate an edit with:  Hyprland --verify-config -c config/hypr/hyprland.lua
 --
--- Not ported: contexts (scripts/ctx) and startup layouts (scripts/sway-layout).
--- Both talk to sway through swaymsg, so Mod+1..0 are plain workspaces here.
+-- Contexts (Mod+F1/F2/F3) and the apps opened at login are in profiles/fonn.lua.
 
 ---- Variables ----
 
@@ -227,6 +226,27 @@ local directions = {
     { "Left", "left" }, { "Down", "down" }, { "Up", "up" }, { "Right", "right" },
 }
 
+---- Workspaces ----
+
+-- 1-5 are the screens of the current context, 6-10 are plain workspaces.
+-- `follow = false` keeps you where you are, as sway does.
+local contexts
+local profile = io.open(config .. "hypr/profiles/fonn.lua")
+if profile then -- else not linked yet: run scripts/symlinks.sh
+    profile:close()
+    contexts = dofile(config .. "hypr/profiles/fonn.lua")
+end
+
+local function go(i)
+    if contexts and i <= 5 then return contexts.go(i) end
+    return dsp.focus({ workspace = i })
+end
+
+local function move_to(i)
+    if contexts and i <= 5 then return contexts.move(i) end
+    return dsp.window.move({ workspace = i, follow = false })
+end
+
 ---- Key bindings ----
 
 -- Basics
@@ -264,11 +284,11 @@ for _, d in ipairs(directions) do
     hl.bind(mod .. " + SHIFT + " .. d[1], dsp.window.move({ direction = d[2] }), held)
 end
 
--- Workspaces. `follow = false` keeps you where you are, as sway does.
+-- Workspaces
 for i = 1, 10 do
     local key = i % 10
-    hl.bind(mod .. " + " .. key,         dsp.focus({ workspace = i }))
-    hl.bind(mod .. " + SHIFT + " .. key, dsp.window.move({ workspace = i, follow = false }))
+    hl.bind(mod .. " + " .. key,         go(i))
+    hl.bind(mod .. " + SHIFT + " .. key, move_to(i))
 end
 
 -- Layout. Preselect applies to the next window only, not permanently.
@@ -320,10 +340,10 @@ hl.bind("CTRL + S", dsp.submap("sway"))
 hl.define_submap("sway", function()
     for i = 1, 10 do
         local key = tostring(i % 10)
-        hl.bind(key, dsp.focus({ workspace = i }))
+        hl.bind(key, go(i))
         if i <= 5 then
-            hl.bind("SHIFT + " .. key, dsp.window.move({ workspace = i, follow = false }))
-            hl.bind("CTRL + " .. key,  dsp.focus({ workspace = i }))
+            hl.bind("SHIFT + " .. key, move_to(i))
+            hl.bind("CTRL + " .. key,  go(i))
         end
     end
 
@@ -411,7 +431,7 @@ hl.layer_rule({
     ignore_alpha = 0.5,
 })
 
----- Startup: daemons only, no apps ----
+---- Startup: daemons (the apps are in profiles/fonn.lua) ----
 
 -- Runs once per session, not on reload.
 hl.on("hyprland.start", function()

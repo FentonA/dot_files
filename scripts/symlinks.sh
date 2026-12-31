@@ -97,6 +97,7 @@ if [ "$OS" = linux ]; then
   # Hyprland: its own config, plus a Waybar config that hyprland.lua starts by
   # path. Sway keeps config + style.css.
   link "$DOTFILES_DIR/config/hypr/hyprland.lua" ~/.config/hypr/hyprland.lua
+  link "$DOTFILES_DIR/config/hypr/profiles" ~/.config/hypr/profiles
   link "$DOTFILES_DIR/config/waybar/hyprland.jsonc" ~/.config/waybar/hyprland.jsonc
   link "$DOTFILES_DIR/config/waybar/hyprland.css" ~/.config/waybar/hyprland.css
   link "$DOTFILES_DIR/config/hypr/hyprlock.conf" ~/.config/hypr/hyprlock.conf
@@ -118,6 +119,7 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/scripts/sway-layout" ~/.local/bin/sway-layout
   link "$DOTFILES_DIR/scripts/zen-space" ~/.local/bin/zen-space
   link "$DOTFILES_DIR/scripts/ctx" ~/.local/bin/ctx
+  link "$DOTFILES_DIR/scripts/hypr-ctx" ~/.local/bin/hypr-ctx
   link "$DOTFILES_DIR/scripts/vpn-connect" ~/.local/bin/vpn-connect
   link "$DOTFILES_DIR/scripts/vpn-dns-fix" ~/.local/bin/vpn-dns-fix
   link "$DOTFILES_DIR/scripts/sway-copy-selection" ~/.local/bin/sway-copy-selection

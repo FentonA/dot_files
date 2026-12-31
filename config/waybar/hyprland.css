@@ -24,40 +24,14 @@ window#waybar {
     opacity:1;
 }
 
-#workspaces {
+/* The per-screen colors are markup from scripts/hypr-ctx. */
+#custom-ctx {
     margin: 0px 2px;
     padding: 0px 2px;
-    font-style: normal;
-    opacity: 1;
-    font-size: 15px;
-    min-width: 120px;
-}
-
-#workspaces button {
-    padding: 0px 2px;
-    margin: 0px 2px;
     color: @text;
-    opacity: 0.9;
-    transition: all 0.5s ease-in-out;
     font-size: 15px;
 }
 
-#workspaces button.active {
-    padding: 0px 2px;
-    margin: 0px 2px;
-    color: @accent;
-    transition: all 0.5s ease-in-out;
-    opacity: 1;
-    font-size: 15px;
-}
-#workspaces button:hover {
-    background: none;
-    box-shadow: none;
-    text-shadow: none;
-    opacity:1;
-    transition: all 0.5s ease-in-out;
-
-}
 tooltip {
     border-radius: 10px;
     background-color: @bar;
@@ -76,15 +50,6 @@ tooltip label {
     padding: 0px 6px;
     margin: 0px 2px;
 opacity:1;
-}
-
-
-.modules-left > widget:first-child > #workspaces {
-    margin-left: 0;
-}
-
-.modules-right > widget:last-child > #workspaces {
-    margin-right: 0;
 }
 
 

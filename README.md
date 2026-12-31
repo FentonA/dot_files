@@ -179,6 +179,13 @@ that context's screens 1-5, redrawn on sway workspace events (and on a tick
 workspace, like `sway/workspaces`, which is why the default session can share
 the same Waybar config.
 
+**The same in Hyprland.** `config/hypr/profiles/fonn.lua` has the same keys and
+`scripts/hypr-ctx` does the work of both `ctx` and `sway-layout`, through
+`hyprctl`. The layout files are shared, so an app added to one opens in both.
+Apps that are not installed are skipped; `hypr-ctx layout alf --dry-run` shows
+what would open, and `$XDG_RUNTIME_DIR/hypr/*/layout.log` what happened. Waybar's
+`custom/ctx` there is `hypr-ctx bar`.
+
 A workspace number may repeat, which is how screens 3 and 4 of the default desk
 come up split between two apps. They open left to right in file order, and
 `sway-layout` issues a `splith` first so they sit side by side rather than

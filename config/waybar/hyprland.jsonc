@@ -6,25 +6,17 @@
     "spacing": 0,
 
     "modules-left": ["custom/appmenu", "clock", "tray", "hyprland/submap"],
-    "modules-center": ["hyprland/workspaces"],
+    "modules-center": ["custom/ctx"],
     "modules-right": ["group/system", "group/power", "network"],
 
-    // Workspaces
-    "hyprland/workspaces" : {
-        "on-click": "activate",
-        "active-only": false,
-        "all-outputs": true,
-        "format": "{icon}",
-        "format-icons": {
-            "active": "",
-            "special": "",
-            "default": ""
-        },
-        "persistent-workspaces": {
-            "*": 5
-        },
-        // Lists the scratchpad while it holds windows
-        "show-special": true
+    // The current context (ALF, CK or CP) and a dot per screen. Drawn by
+    // scripts/hypr-ctx on Hyprland's events. hyprland/workspaces cannot do this:
+    // its list of screens is fixed, and these change with the context.
+    "custom/ctx": {
+        "exec": "$HOME/.local/bin/hypr-ctx bar",
+        "return-type": "json",
+        "escape": false,
+        "tooltip": true
     },
 
     // Ctrl+S and resize mode. Hidden the rest of the time. Not in the rice.
