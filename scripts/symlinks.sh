@@ -104,6 +104,7 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/config/hypr/hypridle.conf" ~/.config/hypr/hypridle.conf
   link "$DOTFILES_DIR/config/hypr/share" ~/.config/hypr/share
   link "$DOTFILES_DIR/config/kitty/dune.conf" ~/.config/kitty-dune/kitty.conf
+  link "$DOTFILES_DIR/config/swaync/style.css" ~/.config/swaync/style.css
   link "$DOTFILES_DIR/config/rofi/dune.rasi" ~/.config/rofi/dune.rasi
   link "$DOTFILES_DIR/ghostty/hyprland" ~/.config/ghostty/hyprland
   # The current dune theme, blue unless scripts/dune-theme picked another. Kept
@@ -125,6 +126,10 @@ if [ "$OS" = linux ]; then
   link "$DOTFILES_DIR/scripts/sway-copy-selection" ~/.local/bin/sway-copy-selection
   link "$DOTFILES_DIR/scripts/shot" ~/.local/bin/shot
   link "$DOTFILES_DIR/scripts/dune-theme" ~/.local/bin/dune-theme
+  # Which notification daemon D-Bus starts: swaync in Hyprland, dunst in sway.
+  link "$DOTFILES_DIR/scripts/notification-daemon" ~/.local/bin/notification-daemon
+  link "$DOTFILES_DIR/config/dbus/org.freedesktop.Notifications.service" \
+    ~/.local/share/dbus-1/services/org.freedesktop.Notifications.service
 
   # The login-screen half (the session launcher in /opt and the .desktop entries
   # in /usr/share/wayland-sessions) needs root and is NOT done here — run

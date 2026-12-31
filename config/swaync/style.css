@@ -1,0 +1,22 @@
+/* swaync (Hyprland only; sway uses dunst). Its own style sheet is loaded first,
+   so this only sets colors. They come from the current theme (scripts/dune-theme),
+   from config/dune/blue/swaync.css or config/dune/black/swaync.css. */
+@import url("../dune/swaync.css");
+
+.notification-row .notification-background .notification.critical {
+  border-color: var(--critical);
+}
+
+.widget-title > button,
+.widget-inhibitors > button {
+  background: var(--noti-bg-hover);
+  color: var(--text-color);
+}
+
+.widget-dnd switch {
+  background: var(--noti-bg-hover);
+}
+
+.widget-dnd switch:checked {
+  background: var(--bg-selected);
+}

@@ -7,7 +7,7 @@
 #   dune-theme wallpaper    (re)start the wallpaper; hyprland.lua runs this at login
 #
 # A theme is a folder in config/dune. ~/.config/dune links to the current one,
-# and Hyprland, Waybar, rofi, hyprlock, ghostty, kitty and starship all read
+# and Hyprland, Waybar, swaync, rofi, hyprlock, ghostty, kitty and starship all read
 # their colors through that link.
 #
 # The wallpapers are not in the repo. They go in ~/.local/share/backgrounds:
@@ -53,6 +53,7 @@ use() {
   reload waybar USR2
   reload ghostty USR2
   reload kitty USR1
+  pgrep -u "$UID" -x swaync >/dev/null && timeout 3 swaync-client -rs -sw >/dev/null 2>&1
   wallpaper
 }
 

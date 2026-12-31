@@ -255,8 +255,10 @@ hl.bind(mod .. " + SHIFT + Return", run(termBackup))
 hl.bind(mod .. " + Q",              dsp.window.close())
 hl.bind(mod .. " + D",              run(menu))
 hl.bind(mod .. " + SHIFT + C",      dsp.reload_config())
-hl.bind(mod .. " + SHIFT + E", run(
-    [[[ "$(hyprland-dialog --title 'Exit' --apptitle 'Exit Hyprland?' --text 'This ends your session.' --buttons 'Cancel;Yes, exit')" = 'Yes, exit' ] && hyprctl dispatch 'hl.dsp.exit()']]))
+-- rofi asks, because hyprland-dialog cannot draw in a VM and stays invisible.
+-- `test`, not `[`: Hyprland takes a leading [ as the start of window rules.
+hl.bind(mod .. " + SHIFT + E", run("test \"$(printf 'Cancel\\nYes, exit' | " .. rofi
+    .. " -dmenu -l 2 -p 'Exit Hyprland?')\" = 'Yes, exit' && hyprctl dispatch 'hl.dsp.exit()'"))
 
 -- Lock screen. The rice uses Mod+L, which is focus right here.
 hl.bind(mod .. " + Escape", run("pidof hyprlock || hyprlock"))
@@ -441,7 +443,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("hypridle")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-    hl.exec_cmd("dunst")
+    hl.exec_cmd("swaync") -- sway uses dunst; see scripts/notification-daemon
     hl.exec_cmd("bluetoothctl")
     hl.exec_cmd("wl-clip-persist --clipboard regular")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")

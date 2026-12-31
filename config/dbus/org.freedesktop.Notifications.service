@@ -1,0 +1,4 @@
+# Linked into ~/.local/share/dbus-1/services, which beats /usr/share.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/env sh -c "exec ~/.local/bin/notification-daemon"
