@@ -25,7 +25,8 @@ bash ~/dot_files/scripts/symlinks.sh
 |---|---|---|---|
 | CLI packages, GUI apps, gh, kubectl, rust, asdf, tmuxinator | ✅ | ✅ | ✅ |
 | Symlinks | ✅ | ✅ | ✅ (skips sway/waybar/wofi/dunst) |
-| keyboard.sh, autostart.sh, systemd, swapfile, sysctl | ✅ | ✅ | ⏭️ skipped |
+| keyboard.sh, systemd, swapfile, sysctl | ✅ | ✅ | ⏭️ skipped |
+| autostart.sh | ✅ | ⏭️ skipped (Hyprland and sway start their own apps) | ⏭️ skipped |
 | gh-notify cron | ✅ | ✅ | ⏭️ skipped |
 
 `bootstrap.sh` ends with a verify pass that checks for the *commands* and the
@@ -178,6 +179,15 @@ that context's screens 1-5, redrawn on sway workspace events (and on a tick
 `ctx use` sends). In a session that never ran `ctx use` it lists every
 workspace, like `sway/workspaces`, which is why the default session can share
 the same Waybar config.
+
+**The same in Hyprland.** `config/hypr/profiles/fonn.lua` has the same keys and
+`scripts/hypr-ctx` does the work of both `ctx` and `sway-layout`, through
+`hyprctl`. The layout files are shared, so an app added to one opens in both.
+Apps that are not installed are skipped; `hypr-ctx layout alf --dry-run` shows
+what would open, and `$XDG_RUNTIME_DIR/hypr/*/layout.log` what happened. Waybar's
+`custom/ctx` there is `hypr-ctx bar`. Mail is aerc in its own ghostty window
+instead of Thunderbird: Mod+M or Mod+minus shows it. Its accounts stay in
+`~/.config/aerc/accounts.conf`, which is in `.gitignore`.
 
 A workspace number may repeat, which is how screens 3 and 4 of the default desk
 come up split between two apps. They open left to right in file order, and

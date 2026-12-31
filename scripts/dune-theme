@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# dune-theme: switch the Hyprland desktop between the blue and black dune themes.
+#
+#   dune-theme toggle       the other one (Mod+t)
+#   dune-theme blue|black   that one
+#   dune-theme current      print the current one
+#   dune-theme wallpaper    (re)start the wallpaper; hyprland.lua runs this at login
+#
+# A theme is a folder in config/dune. ~/.config/dune links to the current one,
+# and Hyprland, Waybar, swaync, rofi, hyprlock, ghostty, kitty and starship all read
+# their colors through that link.
+#
+# The wallpapers are not in the repo. They go in ~/.local/share/backgrounds:
+#   dune.png        Hypr-dune/hypr/images/dune.png
+#   dune-black.png  Hypr-dune-black/hypr/images/dune_dark.png
+# from https://github.com/jemhv/hypr-dune
+# Without them the background is plain dark, here and on the lock screen.
+
+set -uo pipefail
+
+LINK="$HOME/.config/dune"
+THEMES="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/config/dune"
+WALLS="$HOME/.local/share/backgrounds"
+
+die() { echo "dune-theme: $*" >&2; exit 1; }
+current() { basename "$(readlink -f "$LINK")"; }
+
+wallpaper() {
+  local img="$WALLS/dune.png" color="#051835" old args
+  [ "$(current)" = black ] && img="$WALLS/dune-black.png" color="#10100f"
+  args=(-c "$color")
+  [ -r "$img" ] && args+=(-m fill -i "$img")
+  old=$(pgrep -u "$UID" -x swaybg)
+  setsid -f swaybg "${args[@]}" >/dev/null 2>&1
+  # The new one goes up before the old one goes away, so there is no gap.
+  if [ -n "$old" ]; then sleep 0.7; kill $old 2>/dev/null; fi
+}
+
+# Send a reload signal, but only to processes that handle it: a signal nobody
+# catches would kill the program instead, and your terminals with it.
+reload() {
+  local name="$1" sig="$2" num pid mask
+  num=$(kill -l "$sig")
+  for pid in $(pgrep -u "$UID" -x "$name"); do
+    mask=$(awk '/^SigCgt/ {print $2}' "/proc/$pid/status" 2>/dev/null)
+    [ -n "$mask" ] && (( (16#$mask >> (num - 1)) & 1 )) && kill -"$sig" "$pid"
+  done
+}
+
+use() {
+  [ -d "$THEMES/$1" ] || die "no theme '$1' in $THEMES"
+  [ -L "$LINK" ] || [ ! -e "$LINK" ] || die "$LINK is not a link, leaving it alone"
+  ln -sfn "$THEMES/$1" "$LINK"
+  hyprctl reload >/dev/null 2>&1
+  reload waybar USR2
+  reload ghostty USR2
+  reload kitty USR1
+  pgrep -u "$UID" -x swaync >/dev/null && timeout 3 swaync-client -rs -sw >/dev/null 2>&1
+  wallpaper
+}
+
+case "${1:-}" in
+  toggle) if [ "$(current)" = black ]; then use blue; else use black; fi ;;
+  blue | black) use "$1" ;;
+  current) current ;;
+  wallpaper) wallpaper ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \?//'; exit 1 ;;
+esac

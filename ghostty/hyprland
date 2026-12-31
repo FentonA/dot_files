@@ -1,0 +1,11 @@
+# Loaded only by Hyprland, on top of `config` (see config/hypr/hyprland.lua).
+# Hypr-dune's kitty settings in ghostty terms.
+# Blue or black, whichever scripts/dune-theme picked
+theme = dune
+font-family = JetBrainsMono Nerd Font
+font-size = 12
+window-padding-x = 20
+window-padding-y = 20
+cursor-style = underline
+# Otherwise the shell integration turns the cursor into a bar at the prompt.
+shell-integration-features = no-cursor

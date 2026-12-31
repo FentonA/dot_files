@@ -1,0 +1,11 @@
+#!/bin/sh
+# Started by D-Bus when something sends a notification and no daemon is running
+# (config/dbus/org.freedesktop.Notifications.service). dunst, swaync and Plasma
+# each install a D-Bus file for that, and which one wins is arbitrary, so this
+# picks by session. Normally the session has already started its own:
+# hyprland.lua runs swaync, config/sway/common runs dunst.
+case "${XDG_CURRENT_DESKTOP:-}" in
+  *Hyprland*) command -v swaync >/dev/null && exec swaync ;;
+  *KDE*)      exec plasma_waitforname org.freedesktop.Notifications ;;
+esac
+exec dunst

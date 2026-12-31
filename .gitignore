@@ -5,3 +5,6 @@ nvim/lua/custom/plugins/claude-api-key.txt
 # The 1.9.5 build that used to live here was a linux_amd64 ELF — dead weight in
 # every clone and non-functional on Apple Silicon.
 tfenv/versions/
+
+# aerc mail accounts (server logins, sometimes passwords). Never commit.
+accounts.conf

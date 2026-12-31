@@ -1,0 +1,169 @@
+// Waybar for Hyprland, the flat bar of Hypr-dune-black (https://github.com/jemhv/hypr-dune).
+// Started by config/hypr/hyprland.lua; sway uses `config`.
+// Colors come from the current theme, see hyprland.css.
+{
+    "layer": "top",
+    "spacing": 0,
+
+    "modules-left": ["custom/appmenu", "clock", "tray", "hyprland/submap"],
+    "modules-center": ["custom/ctx"],
+    "modules-right": ["group/system", "group/power", "network"],
+
+    // The current context (ALF, CK or CP) and a dot per screen. Drawn by
+    // scripts/hypr-ctx on Hyprland's events. hyprland/workspaces cannot do this:
+    // its list of screens is fixed, and these change with the context.
+    "custom/ctx": {
+        "exec": "$HOME/.local/bin/hypr-ctx bar",
+        "return-type": "json",
+        "escape": false,
+        "tooltip": true
+    },
+
+    // Ctrl+S and resize mode. Hidden the rest of the time. Not in the rice.
+    "hyprland/submap": {
+        "format": "{}",
+        "tooltip": false
+    },
+
+    // Rofi Application Launcher
+    "custom/appmenu": {
+        // START APPS LABEL
+        "format": " ",
+        // END APPS LABEL
+        "on-click": "sleep 0.2; rofi -config ~/.config/rofi/dune.rasi -show drun",
+        "tooltip": false
+    },
+
+    // Group Hardware
+    "group/system": {
+        "orientation": "horizontal",
+        "modules": [
+            "bluetooth",
+            "pulseaudio/slider",
+        "pulseaudio"
+
+        ]
+    },
+
+    // Group Power
+    "group/power": {
+        "orientation": "horizontal",
+        "modules": [
+            "backlight",
+            "battery",
+            "power-profiles-daemon",
+        ]
+    },
+
+    // Clock
+    "clock": {
+        "format": "{:%H:%M %a}",
+        "tooltip-format": "<big>{:%d %m %Y}</big>\n<tt><small>{calendar}</small></tt>",
+        // START CLOCK FORMAT
+        "format-alt": "{:%Y-%m-%d}"
+        // END CLOCK FORMAT
+    },
+
+    // Network
+    "network": {
+        "format": "{ifname}",
+        "format-wifi": " ",
+        "format-ethernet": " ",
+        "format-disconnected": "No Net",
+        "tooltip-format": " {ifname} via {gwaddr}",
+        "tooltip-format-wifi": "  {ifname} @ {essid}\nIP: {ipaddr}\nStrength: {signalStrength}%\nFreq: {frequency}MHz\nUp: {bandwidthUpBits} Down: {bandwidthDownBits}",
+        "tooltip-format-ethernet": " {ifname}\nIP: {ipaddr}\n up: {bandwidthUpBits} down: {bandwidthDownBits}",
+        "tooltip-format-disconnected": "Disconnected",
+        "max-length": 50,
+        "on-click": "nm-connection-editor",
+    },
+
+    // Battery
+    "battery": {
+        "states": {
+            "good": 95,
+            "warning": 30,
+            "critical": 15
+        },
+        "interval": 1,
+        "format": "{icon} {capacity}%",
+        "format-charging": " {capacity}%",
+        //"format-good": "",
+        "format-full": " {capacity}%",
+        "format-icons": [" ", " ", " ", " ", " "]
+    },
+    // Power Profile
+    "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip-format": "Power profile: {profile}\nDriver: {driver}",
+    "tooltip": true,
+    "format-icons": {
+        "default": " ",
+        "performance": "",
+        "balanced": " ",
+        "power-saver": ""
+        }
+    },
+
+    // Pulseaudio
+    "pulseaudio": {
+        // "scroll-step": 1, // %, can be a float
+        "format": "{volume}%",
+        "format-bluetooth": "{volume}% {format_source}",
+        "format-bluetooth-muted": " {format_source}",
+        "format-muted": "{format_source}",
+        "format-source": "{volume}%",
+        "format-source-muted": "",
+        "format-icons": {
+            "headphone": " ",
+            "headset": " ",
+            "phone": " ",
+            "portable": " ",
+            "car": " ",
+            "default": [" ", " ", " "]
+        },
+        "on-click": "pavucontrol"
+    },
+
+    "pulseaudio/slider": {
+        "min": 0,
+        "max": 100,
+       "orientation": "horizontal",
+        "modules": [
+        "highlight",
+        "trough",
+    ]
+},
+
+    //brightness
+
+    "backlight": {
+        "tooltip": false,
+        "format": "{icon} {percent}%",
+        "interval":1,
+        "on-scroll-up": "brightnessctl --class=backlight set 10%+",
+        "on-scroll-down": "brightnessctl --class=backlight set 10%-",
+        "format-icons": ["", ""],
+
+    },
+    // System tray
+    "tray": {
+        "icon-size": 20,
+        "spacing": 10
+    },
+
+    // Bluetooth
+    "bluetooth": {
+        "format": " {status}",
+        "format-connected-battery": " {device_alias} {device_battery_percentage}%",
+        "format-disabled": " {status}",
+        "format-off": " {status}",
+        "interval": 30,
+        "on-click": "rfkill unblock bluetooth",
+        "on-click-middle": "blueman-manager",
+        "on-click-right": "rfkill block bluetooth",
+        "on-scroll-up": "bluetoothctl power on",
+        "on-scroll-down": "bluetoothctl power off",
+        "format-no-controller": " {status}"
+    },
+}

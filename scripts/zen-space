@@ -38,6 +38,9 @@ old one. Two calls with a wait in between do not depend on that ordering.
 
 Extra args are passed to the first launch in both cases.
 
+"zen" above is whichever Zen is installed: `zen` (a tarball install), else
+`zen-browser` (Arch), else the Flatpak. See ZEN.
+
 Restored windows. On a cold start Zen reopens every window from the last
 session, not just one. zen-space LEAVES THEM ALONE. It used to close the
 extras as they appeared, and doing that while Zen was still restoring wiped
@@ -56,11 +59,45 @@ mistaken for the new window they opened.
 import configparser
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 
-ZEN_ROOT = os.path.expanduser("~/.zen")
+FLATPAK = "app.zen_browser.zen"
+
+
+def find_zen():
+    """The command that starts Zen, as a list. `zen` comes first, and is also
+    the answer when nothing is found, so the error names it."""
+    for name in ("zen", "zen-browser"):
+        if shutil.which(name):
+            return [name]
+    if shutil.which("flatpak") and subprocess.run(
+            ["flatpak", "info", FLATPAK], stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL).returncode == 0:
+        return ["flatpak", "run", FLATPAK]
+    return ["zen"]
+
+
+def find_root():
+    """The folder with profiles.ini. A Flatpak keeps its own; Zen set up from
+    scratch may use ~/.config/zen instead of ~/.zen."""
+    if ZEN[0] == "flatpak":
+        home = os.path.expanduser("~/.var/app/" + FLATPAK)
+        roots = [home + "/.zen", home + "/config/zen"]
+    else:
+        roots = [os.path.expanduser("~/.zen"), os.path.expanduser("~/.config/zen")]
+    for root in roots:
+        if os.path.exists(os.path.join(root, "profiles.ini")):
+            return root
+    return roots[0]
+
+
+ZEN = find_zen()
+ZEN_ROOT = find_root()
+EXES = ("zen", "zen-bin")  # Arch's zen-browser-bin runs zen-bin
+CLASSES = ("zen", "zen-browser", FLATPAK)
 PREF = "zen.workspaces.active"
 
 
@@ -113,10 +150,11 @@ def default_profile():
     """The profile Zen actually launches. An [InstallXXXX] section's Default=
     is what a real launch honours; a [ProfileN] with Default=1 is the older
     fallback and can point somewhere else entirely — this profiles.ini has both,
-    disagreeing."""
+    disagreeing. None if Zen has never been started: it has no Spaces yet."""
     ini = os.path.join(ZEN_ROOT, "profiles.ini")
     if not os.path.exists(ini):
-        die("no %s" % ini)
+        print("zen-space: no %s, starting Zen for the first time" % ini, file=sys.stderr)
+        return None
     cp = configparser.ConfigParser()
     cp.optionxform = str
     cp.read(ini)
@@ -202,7 +240,7 @@ def zen_running():
             exe = os.readlink("/proc/%s/exe" % entry)
         except OSError:
             continue
-        if os.path.basename(exe) == "zen":
+        if os.path.basename(exe) in EXES:
             return True
     return False
 
@@ -213,9 +251,36 @@ RESTORE_QUIET = 4     # cold start: done once no new window has appeared for thi
 MARKER = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "zen-space.restoring")
 
 
+# Under Hyprland the same two questions go to hyprctl. SWAYSOCK wins, so a sway
+# session never takes this path.
+HYPRLAND = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")) and not os.environ.get("SWAYSOCK")
+
+
+def hypr_windows():
+    """zen_windows() for Hyprland. The ids are stableIds, which count up like
+    sway's con ids do, so sorted() is still oldest first."""
+    try:
+        clients = json.loads(subprocess.run(
+            ["hyprctl", "-j", "clients"], capture_output=True, text=True,
+            timeout=5).stdout)
+    except Exception:
+        return {}, None
+    ids, focused = {}, None
+    for win in clients:
+        if win.get("class") in CLASSES:
+            wid = int(win["stableId"], 16)
+            ids[wid] = win["address"]
+            if win.get("focusHistoryID") == 0:
+                focused = wid
+    return ids, focused
+
+
 def zen_windows():
     """Sway con ids of Zen windows, and the id of the focused one (or None).
     Empty results if swaymsg is unavailable (not a sway session)."""
+    if HYPRLAND:
+        ids, focused = hypr_windows()
+        return set(ids), focused
     try:
         tree = json.loads(subprocess.run(
             ["swaymsg", "-t", "get_tree"], capture_output=True, text=True,
@@ -227,7 +292,7 @@ def zen_windows():
         node = stack.pop()
         stack.extend(node.get("nodes", []))
         stack.extend(node.get("floating_nodes", []))
-        if node.get("pid") is not None and node.get("app_id") == "zen":
+        if node.get("pid") is not None and node.get("app_id") in CLASSES:
             ids.add(node["id"])
             if node.get("focused"):
                 focused = node["id"]
@@ -259,7 +324,7 @@ def cold_start(name, rest):
         pass
     try:
         before, _ = zen_windows()
-        subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
+        subprocess.Popen(ZEN + rest, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
         keep, seen = None, set(before)
@@ -293,7 +358,7 @@ def cold_start(name, rest):
 def open_window_in_space(name, rest):
     wait_for_cold_start()
     before, _ = zen_windows()
-    subprocess.Popen(["zen"] + rest, stdin=subprocess.DEVNULL,
+    subprocess.Popen(ZEN + rest, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # Wait for the new window to EXIST, then focus it ourselves. This used to
@@ -319,9 +384,15 @@ def switch_space(wid, name):
     that was focused most recently, so focus this one first and give Zen a
     moment to register the activation. Focus stays here; the caller (ctx, via
     sway-layout) lands on the right screen at the end anyway."""
-    swaymsg("[con_id=%d]" % wid, "focus")
+    if HYPRLAND:
+        address = hypr_windows()[0].get(wid)
+        subprocess.run(["hyprctl", "dispatch",
+                        'hl.dsp.focus({ window = "address:%s" })' % address],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        swaymsg("[con_id=%d]" % wid, "focus")
     time.sleep(0.5)
-    subprocess.run(["zen", "--space", name], stdin=subprocess.DEVNULL,
+    subprocess.run(ZEN + ["--space", name], stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -337,16 +408,16 @@ def main():
         return
 
     profile = default_profile()
-    uuid, actual = find_space(profile, name)
+    uuid, actual = find_space(profile, name) if profile else (None, None)
     if uuid:
         set_pref(profile, uuid)
         print("zen-space: opening on Space %r %s" % (actual, uuid))
     # If the Space can't be resolved, fall through and start Zen normally
     # rather than leaving the screen empty.
 
-    # Outside sway there are no windows to tidy: just run Zen, as before.
-    if not os.environ.get("SWAYSOCK"):
-        os.execvp("zen", ["zen"] + rest)
+    # Outside sway and Hyprland there are no windows to tidy: just run Zen, as before.
+    if not HYPRLAND and not os.environ.get("SWAYSOCK"):
+        os.execvp(ZEN[0], ZEN + rest)
     cold_start(name, rest)
 
 

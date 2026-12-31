@@ -1,0 +1,23 @@
+# Dune, from Hypr-dune's kitty theme (AGPL, https://github.com/jemhv/hypr-dune).
+palette = 0=#212018
+palette = 1=#d37676
+palette = 2=#f6f193
+palette = 3=#a5dd9b
+palette = 4=#9bb0c1
+palette = 5=#ad88c6
+palette = 6=#a1eebd
+palette = 7=#fbf9f1
+palette = 8=#212018
+palette = 9=#d37676
+palette = 10=#f6f193
+palette = 11=#a5dd9b
+palette = 12=#9bb0c1
+palette = 13=#ad88c6
+palette = 14=#a1eebd
+palette = 15=#fbf9f1
+background = #1a2334
+foreground = #859ae5
+cursor-color = #f652a0
+cursor-text = #f652a0
+selection-background = #f9e827
+selection-foreground = #ff2400
